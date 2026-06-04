@@ -86,15 +86,15 @@ const contactTrans = {
   contactInfoHeading: tr('連絡先', '联系方式', 'Contact Information'),
 
   labelAddress: tr('住所', '地址', 'Address'),
-  addressPlaceholder: tr('[住所を追記予定]', '[地址待补充]', '[Address to be added]'),
+  addressValue: tr('大阪市中央区北久宝寺町4丁目3-8-901', '大阪市中央区北久宝寺町4丁目3-8-901', '4-3-8-901 Kita-Kyuhojimachi, Chuo-ku, Osaka'),
   addressNote: tr('ご来店は予約制です', '欢迎预约到访', 'Visits by appointment only'),
 
   labelEmailBox: tr('メールアドレス', '电子邮箱', 'Email'),
-  emailPlaceholder: tr('[メールを追記予定]', '[邮箱待补充]', '[Email to be added]'),
+  emailValue: tr('hongzhonghealthcare@gmail.com', 'hongzhonghealthcare@gmail.com', 'hongzhonghealthcare@gmail.com'),
   emailNote: tr('通常24時間以内に返信', '通常24小时内回复', 'Usually reply within 24 hours'),
 
   labelPhoneBox: tr('電話番号', '联系电话', 'Phone'),
-  phonePlaceholder: tr('[電話を追記予定]', '[电话待补充]', '[Phone to be added]'),
+  phoneValue: tr('090-3659-8041', '090-3659-8041', '090-3659-8041'),
   phoneNote: tr('営業時間 9:00-18:00', '工作时间 9:00-18:00', 'Business hours 9:00-18:00'),
 
   labelHours: tr('営業時間', '工作时间', 'Business Hours'),
@@ -109,7 +109,7 @@ const contactTrans = {
 
   /* Map placeholder */
   mapLoading: tr('地図を読み込み中...', '地图加载中...', 'Loading map...'),
-  mapNote: tr('[具体的な住所が確定次第、地図を表示いたします]', '[具体地址待补充后显示地图]', '[Map will be displayed once the address is finalized]'),
+  mapNote: tr('大阪市中央区北久宝寺町4丁目3-8-901', '大阪市中央区北久宝寺町4丁目3-8-901', '4-3-8-901 Kita-Kyuhojimachi, Chuo-ku, Osaka'),
 
   /* FAQ */
   faqLabel: tr('よくある質問', '常见问题', 'FAQ'),
@@ -724,7 +724,7 @@ export default function Contact() {
                         {t(contactTrans.labelAddress)}
                       </p>
                       <p className="mt-1 font-noto-sans text-base leading-[1.8] tracking-[0.02em] text-warm-gray">
-                        {t(contactTrans.addressPlaceholder)}
+                        {t(contactTrans.addressValue)}
                       </p>
                       <p className="mt-1 font-noto-sans text-xs tracking-[0.05em] text-sage">
                         {t(contactTrans.addressNote)}
@@ -742,7 +742,7 @@ export default function Contact() {
                         {t(contactTrans.labelEmailBox)}
                       </p>
                       <p className="mt-1 font-noto-sans text-base leading-[1.8] tracking-[0.02em] text-warm-gray">
-                        {t(contactTrans.emailPlaceholder)}
+                        {t(contactTrans.emailValue)}
                       </p>
                       <p className="mt-1 font-noto-sans text-xs tracking-[0.05em] text-sage">
                         {t(contactTrans.emailNote)}
@@ -760,7 +760,7 @@ export default function Contact() {
                         {t(contactTrans.labelPhoneBox)}
                       </p>
                       <p className="mt-1 font-noto-sans text-base leading-[1.8] tracking-[0.02em] text-warm-gray">
-                        {t(contactTrans.phonePlaceholder)}
+                        {t(contactTrans.phoneValue)}
                       </p>
                       <p className="mt-1 font-noto-sans text-xs tracking-[0.05em] text-sage">
                         {t(contactTrans.phoneNote)}
