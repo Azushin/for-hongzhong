@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useT, tr } from '../hooks/useT'
 import { products } from '../catalog'
+import { isWeChat } from '../lib/embedded'
 import './contact.css'
 
 const mailbox = 'hongzhonghealthcare@gmail.com'
@@ -19,11 +20,18 @@ type Draft = { subject: string; text: string }
 type Mode = 'checking' | 'manual' | 'online'
 type Notice = 'invalid' | 'limit' | 'unconfirmed' | ''
 
-function CopyButton({ value, label }: { value: string; label: string }) {
+function CopyText({ value, label, link = false }: { value: string; label: string; link?: boolean }) {
   const t = useT()
+  const field = useRef<HTMLTextAreaElement>(null)
+  const address = value === mailbox
   const [result, setResult] = useState<'copied' | 'select' | ''>('')
   useEffect(() => {
-    if (!result) return
+    if (result === 'select') {
+      field.current?.focus({ preventScroll: true })
+      field.current?.select()
+      return
+    }
+    if (result !== 'copied') return
     const timer = window.setTimeout(() => setResult(''), 3000)
     return () => window.clearTimeout(timer)
   }, [result])
@@ -36,16 +44,27 @@ function CopyButton({ value, label }: { value: string; label: string }) {
     }
   }
   return (
-    <button type="button" className="hc-copy" onClick={copy} aria-live="polite">
-      {result === 'copied' ? <Check size={16} /> : <Copy size={16} />}
-      {result === 'copied' ? t(tr('コピー済み', '已复制', 'Copied'))
-        : result === 'select' ? t(tr('手動でコピーしてください', '请选中内容手动复制', 'Select and copy manually')) : label}
-    </button>
+    <div className="hc-copyable">
+      {link && !isWeChat() && result !== 'select' ? <a href={'mailto:' + mailbox}>{mailbox}</a> :
+        <textarea ref={field} className={address ? 'hc-mail-value' : undefined} readOnly inputMode="none"
+          aria-label={address ? t(tr('宛先', '收件地址', 'Recipient')) : t(tr('メール本文', '邮件正文', 'Email body'))}
+          rows={address ? 2 : 7} value={value} onClick={e => e.currentTarget.select()} />}
+      <button type="button" className="hc-copy" onClick={copy} aria-live="polite">
+        {result === 'copied' ? <Check size={16} /> : <Copy size={16} />}
+        {result === 'copied' ? t(tr('コピー済み', '已复制', 'Copied')) : label}
+      </button>
+      {result === 'select' && <span role="status" className="hc-hint">{t(tr(
+        '上の欄を長押しして「すべて選択」→「コピー」を選んでください。',
+        '请长按上方文字，点「全选」再点「复制」。',
+        'Press and hold the text above, then choose Select All and Copy.',
+      ))}</span>}
+    </div>
   )
 }
 
 function MailDraft({ draft }: { draft: Draft }) {
   const t = useT()
+  const wechat = isWeChat()
   const base = 'mailto:' + mailbox + '?subject=' + encodeURIComponent(draft.subject)
   const gmail = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(mailbox) + '&su=' + encodeURIComponent(draft.subject)
   const href = base + '&body=' + encodeURIComponent(draft.text)
@@ -54,20 +73,26 @@ function MailDraft({ draft }: { draft: Draft }) {
   return (
     <section className="hc-draft" aria-labelledby="hc-draft-title">
       <h2 id="hc-draft-title">{t(tr('下書きの確認', '确认邮件草稿', 'Review your draft'))}</h2>
-      <p>{t(tr('この下書きは未送信です。メールアプリで内容を確認し、送信してください。', '草稿尚未发送，请在邮件应用中核对并发送。', 'This draft has not been sent. Review it in your email app and press Send.'))}</p>
-      <strong>{mailbox}</strong>
-      <CopyButton value={mailbox} label={t(tr('宛先をコピー', '复制收件地址', 'Copy address'))} />
-      <textarea readOnly aria-label={t(tr('メール本文', '邮件正文', 'Email body'))} rows={7} value={draft.text} onFocus={e => e.currentTarget.select()} />
-      {long && <p>{t(tr('長い本文は、コピーしてメールに貼り付けてください。', '邮件较长，请先复制正文，再粘贴到邮件应用中。', 'For this longer message, copy the text and paste it into your email app.'))}</p>}
-      <div className="hc-actions">
-        <CopyButton value={draft.text} label={t(tr('本文をコピー', '复制正文', 'Copy message'))} />
+      <p>{wechat ? t(tr(
+        'まだ送信されていません。WeChat を閉じずに、宛先と本文を順にコピーし、メールアプリに貼り付けて送信してください。',
+        '草稿尚未发送。请保留微信页面，依次复制收件地址和正文，切换到邮件应用粘贴并发送。',
+        'Not sent yet. Keep this WeChat page open. Copy the address and message one at a time, paste each into your email app and send.',
+      )) : t(tr(
+        'まだ送信されていません。メールアプリが開かない場合は、宛先と本文をコピーして送信してください。',
+        '草稿尚未发送。如果邮件应用或 Gmail 无法打开，请复制地址和正文，使用任意邮箱发送。',
+        'Not sent yet. If Gmail or your mail app cannot open, copy the address and message into another email service and send.',
+      ))}</p>
+      <CopyText value={mailbox} label={t(tr('宛先をコピー', '复制收件地址', 'Copy address'))} />
+      <CopyText value={draft.text} label={t(tr('本文をコピー', '复制正文', 'Copy message'))} />
+      {!wechat && long && <p>{t(tr('長い本文は、コピーしてメールに貼り付けてください。', '邮件较长，请先复制正文，再粘贴到邮件应用中。', 'For this longer message, copy the text and paste it into your email app.'))}</p>}
+      {!wechat && <div className="hc-actions">
         <a className="hc-button" href={long ? gmail : gmail + '&body=' + encodeURIComponent(draft.text)} target="_blank" rel="noopener noreferrer">
           {t(tr('Gmail で作成', '用 Gmail 写信', 'Compose in Gmail'))}<ArrowUpRight size={17}/>
         </a>
         <a className="hc-button" href={long ? base : href}>
           {t(tr('メールアプリを開く', '打开邮件应用', 'Open email app'))}<ArrowUpRight size={17} />
         </a>
-      </div>
+      </div>}
     </section>
   )
 }
@@ -109,7 +134,7 @@ export default function Contact() {
   useEffect(() => {
     if (!notice && !receipt && !draft) return
     outcome.current?.focus({ preventScroll: true })
-    outcome.current?.scrollIntoView({ block: 'nearest' })
+    outcome.current?.scrollIntoView({ block: draft ? 'start' : 'nearest' })
   }, [notice, receipt, draft])
 
   function clearOutcome() {
@@ -215,8 +240,7 @@ export default function Contact() {
         <aside className="hc-channels" aria-label={t(tr('連絡先', '联系方式', 'Contact details'))}>
           <div>
             <h2><Mail size={17} />{t(tr('メール', '电子邮箱', 'Email'))}</h2>
-            <a href={'mailto:' + mailbox}>{mailbox}</a>
-            <CopyButton value={mailbox} label={t(tr('アドレスをコピー', '复制邮箱地址', 'Copy email address'))} />
+            <CopyText link value={mailbox} label={t(tr('アドレスをコピー', '复制邮箱地址', 'Copy email address'))} />
           </div>
           <div>
             <h2><Phone size={17} />{t(tr('お電話', '联系电话', 'Phone'))}</h2>
@@ -247,25 +271,24 @@ export default function Contact() {
               <label className="hc-trap" aria-hidden="true">
                 Website<input autoComplete="off" name="website" tabIndex={-1} />
               </label>
-              {isCompany && <>
-                <label className="hc-full">{t(tr('会社名・団体名', '公司或机构名称', 'Company or organization'))}
-                  <input name="company" autoComplete="organization" required maxLength={100} />
-                </label>
-                <label>{t(tr('ご希望数量（箱）', '预计采购盒数', 'Quantity in boxes'))}{optional}
-                  <input name="quantity" type="text" inputMode="numeric" pattern="[1-9][0-9]{0,5}" maxLength={6} placeholder={t(tr('例　30', '例如 30', 'e.g. 30'))} />
-                </label>
-                <label>{t(tr('ご希望納期', '期望到货日', 'Delivery by'))}{optional}
-                  <input name="delivery" type="date" />
-                </label>
-              </>}
-              {isSupport && <label className="hc-full">{t(tr('ご注文番号', '订单编号', 'Order number'))}{optional}
-                <input name="order" autoComplete="off" maxLength={80} />
-              </label>}
+              {/* 切换类型时保留填写内容，禁用的字段不参与校验或发送。 */}
+              <label hidden={!isCompany} className="hc-full">{t(tr('会社名・団体名', '公司或机构名称', 'Company or organization'))}
+                <input disabled={!isCompany} name="company" autoComplete="organization" enterKeyHint="next" required maxLength={100} />
+              </label>
+              <label hidden={!isCompany}>{t(tr('ご希望数量（箱）', '预计采购盒数', 'Quantity in boxes'))}{optional}
+                <input disabled={!isCompany} name="quantity" type="text" inputMode="numeric" enterKeyHint="next" pattern="[1-9][0-9]{0,5}" maxLength={6} placeholder={t(tr('例　30', '例如 30', 'e.g. 30'))} />
+              </label>
+              <label hidden={!isCompany}>{t(tr('ご希望納期', '期望到货日', 'Delivery by'))}{optional}
+                <input disabled={!isCompany} name="delivery" type="date" />
+              </label>
+              <label hidden={!isSupport} className="hc-full">{t(tr('ご注文番号', '订单编号', 'Order number'))}{optional}
+                <input disabled={!isSupport} name="order" autoComplete="off" autoCorrect="off" enterKeyHint="next" maxLength={80} />
+              </label>
               <label>{t(tr('お名前', '姓名', 'Name'))}
-                <input name="name" autoComplete="name" required maxLength={80} />
+                <input name="name" autoComplete="name" enterKeyHint="next" required maxLength={80} />
               </label>
               <label>{t(tr('返信先メールアドレス', '回复邮箱', 'Email for replies'))}
-                <input name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+                <input name="email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" enterKeyHint="next" spellCheck={false}
                   required maxLength={254} pattern=".+@.+\..+" placeholder="name@example.com" />
               </label>
               <label className="hc-full">{t(tr('お問い合わせ内容', '咨询内容', 'Message'))}

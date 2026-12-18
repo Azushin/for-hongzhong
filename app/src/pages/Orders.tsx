@@ -108,7 +108,7 @@ function StockForm({ stock, change }: { stock: number; change: Mutate }) {
       }
     }}>
       <label htmlFor="hz-qty">可售盒数</label>
-      <input id="hz-qty" type="number" inputMode="numeric" required min="0" max="100000" step="1"
+      <input id="hz-qty" type="number" inputMode="numeric" enterKeyHint="done" required min="0" max="100000" step="1"
         value={value} onChange={e => setValue(e.target.value)} />
       <button type="submit" className="hz-primary" disabled={value === '' || Number(value) === stock}>保存</button>
       <button className="hz-text" type="button" onClick={() => { setEditing(false); setValue(String(stock)) }}>取消</button>
@@ -136,9 +136,10 @@ function Dispatch({ orderId, change }: { orderId: string; change: Mutate }) {
           </select>
         </label>
         <label>追踪单号
-          <input type="text" autoComplete="off" required placeholder="6–40 位字母、数字或短横线"
+          <input type="text" autoComplete="off" autoCapitalize="none" autoCorrect="off" enterKeyHint="done"
+            spellCheck={false} required placeholder="6–40 位字母、数字或短横线"
             pattern="(?=.*[0-9])[a-zA-Z0-9\x2d]{6,40}" title="请填写 6 至 40 位英文字母、数字或短横线，至少包含一个数字" maxLength={40}
-            value={tracking} onChange={event => setTracking(event.target.value.trim())} />
+            value={tracking} onChange={event => setTracking(event.target.value.normalize('NFKC').trim())} />
         </label>
         <button type="submit" className="hz-primary">确认交寄</button>
       </div>
@@ -153,6 +154,7 @@ function OrderNotice({ order, mode, enabled, change }: {
   change: Mutate
 }) {
   const [feedback, setFeedback] = useState('')
+  const manualText = useRef<HTMLTextAreaElement>(null)
   const shipping = order.status === 'shipped'
   const kind = shipping ? 'shipping' : 'confirmation'
   const label = shipping ? '发货通知' : '付款确认'
@@ -201,12 +203,21 @@ function OrderNotice({ order, mode, enabled, change }: {
       <details>
         <summary>手动复制日文{label}</summary>
         <p>手动稿不含订单查询链接。请核对发件记录，避免重复通知。</p>
-        <textarea lang="ja" aria-label={'日文' + label + '正文'} rows={7} readOnly value={message} />
+        <textarea ref={manualText} lang="ja" aria-label={'日文' + label + '正文'} rows={7} readOnly value={message} />
         <button type="button" onClick={async () => {
           try {
             await navigator.clipboard.writeText(message)
             setFeedback('已复制，本次操作未发信。')
-          } catch { setFeedback('无法访问剪贴板，请手动复制上面的文字。') }
+          } catch {
+            // 复制被系统拦截时选中正文，方便通过手机的长按菜单完成复制。
+            setFeedback('未能自动复制。请长按正文，选择“全选”后复制。')
+            const field = manualText.current
+            if (field) {
+              field.focus({ preventScroll: true })
+              field.select()
+              field.setSelectionRange(0, field.value.length)
+            }
+          }
         }}><ClipboardCopy size={16} />复制通知</button> <span role="status">{feedback}</span>
       </details>
     </div>
@@ -288,6 +299,16 @@ function Workbench({ page, change, more }: { page: Page; change: Mutate; more: (
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState(0)
   const [open, setOpen] = useState('')
+  const expanded = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // 关闭上一单时页面可能大幅收缩，让刚点开的订单仍在屏幕内。
+    const button = expanded.current
+    if (!button) return
+    const rect = button.getBoundingClientRect()
+    if (rect.top < 0 || rect.bottom > (window.visualViewport?.height ?? window.innerHeight) - 88) {
+      button.scrollIntoView({ block: 'start' })
+    }
+  }, [open])
   const term = query.trim().toLowerCase()
   const { orders } = page
   const searched = orders.filter(o => !term || [o.orderId, o.email, o.name, o.tracking, o.paymentId]
@@ -299,9 +320,13 @@ function Workbench({ page, change, more }: { page: Page; change: Mutate; more: (
     <div className="hz-tools">
       <label className="hz-search">
         <Search size={19} aria-hidden="true" />
-        <input type="search" autoComplete="off" aria-label="搜索当前已加载订单" value={query}
+        <input type="search" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          enterKeyHint="search" aria-label="搜索当前已加载订单" value={query}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur()
+          }}
           onChange={event => { setQuery(event.target.value); setOpen('') }}
-          placeholder="订单号、姓名、邮箱、单号、支付编号" />
+          placeholder="订单号、姓名、邮箱、单号或支付编号" />
       </label>
       <StockForm key={page.stock} stock={page.stock} change={change} />
     </div>
@@ -316,6 +341,7 @@ function Workbench({ page, change, more }: { page: Page; change: Mutate; more: (
       </div>
       {rows.map(o => <section key={o.orderId}>
         <button className="hz-row" type="button" aria-expanded={open === o.orderId}
+          ref={open === o.orderId ? expanded : undefined}
           onClick={() => setOpen(open === o.orderId ? '' : o.orderId)}>
           <span className="hz-number">{o.orderId}<small>{date(o.createdAt)}</small></span>
           <span className="hz-recipient">{o.name || '—'}</span>
@@ -426,8 +452,8 @@ export default function Orders() {
       let result: Page
       do {
         result = await request(secret.current, job.signal, 'orders&offset=' + offset)
-        if (!Array.isArray(result?.orders) || !Object.hasOwn(modes, result.mode) || !Number.isInteger(result.stock) ||
-          result.orders.some(o => !o?.orderId || !Object.hasOwn(statuses, o.status) || !Number.isFinite(Date.parse(o.createdAt)))) {
+        if (!Array.isArray(result?.orders) || !Object.prototype.hasOwnProperty.call(modes, result.mode) || !Number.isInteger(result.stock) ||
+          result.orders.some(o => !o?.orderId || !Object.prototype.hasOwnProperty.call(statuses, o.status) || !Number.isFinite(Date.parse(o.createdAt)))) {
           throw new RequestError(503)
         }
         for (const o of result.orders) rows.set(o.orderId, o)
@@ -490,8 +516,8 @@ export default function Orders() {
           <form onSubmit={login} autoComplete="off" method="post">
             <label htmlFor="hz-key">后台访问密钥</label>
             <input id="hz-key" name="admin" type="password" required autoComplete="off"
-              autoCapitalize="none" spellCheck={false} disabled={busy} />
-            {alert && <p role="alert">{alert}</p>}
+              autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" disabled={busy} />
+            {alert && <p role="alert" ref={errorMessage}>{alert}</p>}
             <button className="hz-primary" type="submit" disabled={busy}>{busy ? '正在验证…' : '进入后台'}</button>
           </form>
         </section>

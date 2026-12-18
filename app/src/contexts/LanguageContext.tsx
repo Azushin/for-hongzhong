@@ -5,6 +5,10 @@ const STORAGE_KEY = 'hongzhong-language'
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>(() => {
+    if (location.hash.startsWith('#/shop?')) {
+      const lang = new URLSearchParams(location.hash.slice(7)).get('lang')
+      if (lang === 'ja' || lang === 'zh' || lang === 'en') return lang
+    }
     let stored
     try { stored = localStorage.getItem(STORAGE_KEY) } catch { return 'ja' }
     if (stored === 'ja' || stored === 'zh' || stored === 'en') return stored

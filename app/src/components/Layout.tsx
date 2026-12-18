@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar'
 import Footer from './Footer'
@@ -14,7 +14,7 @@ export default function Layout() {
   const {pathname, search, state} = useLocation()
   const t = useT()
   const body = useRef<HTMLElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pathname === '/contact' && state?.contactFilter) return
     window.scrollTo(0, 0)
     body.current?.focus({preventScroll:true})

@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { isWeChat, newRequestId, requestJSON } from '../lib/embedded'
+import { WechatCheckout } from '../components/WechatCheckout'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Minus, Plus, ShoppingBag } from 'lucide-react'
 import { useCatalog, yen } from '../hooks/useCatalog'
@@ -15,13 +17,30 @@ export default function Shop(){
   const {lang}=useLang()
   const [params]=useSearchParams()
   const [photo,setPhoto]=useState(0)
-  const [qty,setQty]=useState(1)
+  const [quantity,setQty]=useState(()=>{
+    const q=params.get('qty') || ''
+    return /^(?:[1-9]|10)$/.test(q)?Number(q):1
+  })
+  const [returned,setReturned]=useState(false)
+  useEffect(()=>{
+    // 从付款页面通过系统返回时，浏览器可能恢复一张仍在等待跳转的页面。
+    const restore=(e:PageTransitionEvent)=>{
+      if(!e.persisted)return
+      setBusy(false)
+      setReview(false)
+      setReturned(true)
+      reload()
+    }
+    window.addEventListener('pageshow',restore)
+    return ()=>window.removeEventListener('pageshow',restore)
+  },[reload])
   const [review,setReview]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const lastRequest=useRef({key:'',id:''})
   const confirmed=useRef<HTMLDivElement>(null)
   const limit=catalog?Math.min(catalog.stock,catalog.maxQuantity):0
+  const qty=limit>0?Math.min(quantity,limit):1
   const available=catalog?.available===true && catalog.price!==null && catalog.shipping!==null && !!catalog.terms && limit>0
   const price=catalog?.price??0
   const shipping=catalog?.shipping??0
@@ -33,13 +52,11 @@ export default function Shop(){
     setError('')
     try {
       const key=[price,shipping,qty,lang].join('/')
-      if(lastRequest.current.key!==key)lastRequest.current={key,id:crypto.randomUUID()}
-      const res=await fetch('/api/shop?action=checkout',{
+      if(lastRequest.current.key!==key)lastRequest.current={key,id:newRequestId()}
+      const {res,data}=await requestJSON<{url:string,error:string}>('/api/shop?action=checkout',{
         method:'POST',headers:{'Content-Type':'application/json'},referrerPolicy:'same-origin',
-        body:JSON.stringify({price,shipping,quantity:qty,requestId:lastRequest.current.id,lang}),
-        signal:AbortSignal.timeout(24000)
-      })
-      const data=await res.json()
+        body:JSON.stringify({price,shipping,quantity:qty,requestId:lastRequest.current.id,lang})
+      },24000)
       if(!res.ok){
         if(['OUT_OF_STOCK','PRICE_CHANGED','CLOSED','CONFLICT'].includes(data.error)){
           lastRequest.current={key:'',id:''}
@@ -59,7 +76,7 @@ export default function Shop(){
   return <div className="wrap shop">
     <nav className="crumb"><Link to="/products">{t(tr('商品紹介','产品目录','Products'))}</Link> / {t(product)}</nav>
     {trial&&<p className="notice" role="status">{t(tr('テスト専用｜実際の請求・配送はありません。','测试演练｜金额仅作示例，不会实际扣款或发货。','Test mode · No real charges or shipping.'))}</p>}
-    {params.has('cancel')&&<p className="notice">{t(tr('決済画面から戻りました。二重注文を防ぐため、お支払い済みの場合は再度購入せずにご連絡ください。','已从结账页返回。若已付款，请勿重复支付，请联系售后。','Back from checkout. If you already paid, please contact us before trying again.'))}</p>}
+    {(params.has('cancel')||returned)&&<p className="notice">{t(tr('決済画面から戻りました。二重注文を防ぐため、お支払い済みの場合は再度購入せずにご連絡ください。','已从结账页返回。若已付款，请勿重复支付，请联系售后。','Back from checkout. If you already paid, please contact us before trying again.'))}</p>}
     <div className="shop-columns">
       <div><img className="shop-picture" src={'/'+pictures[photo]+'.jpg'} alt={t(tr('お茶のある暮らしのイメージ','品茶情景示意','Illustrative tea scene'))}/>
         <div className="thumbs">{pictures.map((item,i)=><button key={item} aria-label={t(tr('写真','图片','Image'))+' '+(i+1)} aria-pressed={photo===i} onClick={()=>setPhoto(i)}><img src={'/'+item+'.jpg'} alt=""/></button>)}</div>
@@ -93,6 +110,7 @@ export default function Shop(){
       <TermsTable catalog={catalog}/>
       <p>{t(tr('お届け先の入力とお支払いは次の画面で行います。','下一步填写日本收货地址并支付。','Enter your Japanese shipping address and pay on the next page.'))} <Link to="/privacy">{t(tr('個人情報の取り扱い','隐私政策','Privacy policy'))}</Link></p>
       {trial&&<p className="notice">{t(tr('テスト注文です。実際の請求・配送はありません。','仅演练订单，不实际扣款或发货。','Test order only.'))}</p>}
+      {isWeChat()&&<WechatCheckout quantity={qty}/>}
       {error&&<p role="alert">{error}</p>}
       <button className="btn" disabled={busy} onClick={checkout}>{busy?'…':trial?t(tr('テスト決済へ','进入模拟付款','Test checkout')):t(tr('Stripeで配送先入力・決済へ','进入 Stripe 填写地址并付款','Continue to Stripe'))}<ArrowRight size={16}/></button>
       <button className="textlink" disabled={busy} onClick={()=>{setReview(false);window.scrollTo(0,0)}}>{t(tr('数量を変更する','修改数量','Change quantity'))}</button>

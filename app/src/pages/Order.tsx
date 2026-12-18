@@ -2,6 +2,7 @@ import { useEffect,useState } from 'react'
 import { Link,useSearchParams } from 'react-router-dom'
 import { tr,useT } from '../hooks/useT'
 import { yen } from '../hooks/useCatalog'
+import { requestJSON } from '../lib/embedded'
 import { Intro } from '../components/Layout'
 
 const labels={
@@ -31,10 +32,8 @@ export default function OrderPage(){
     let attempts=0
     async function lookup(){
       try{
-        const res=await fetch('/api/shop?action=status&session_id='+encodeURIComponent(session!),{cache:'no-store',signal:AbortSignal.timeout(16000)})
-        if(!res.ok)throw Error()
-        const data:Order=await res.json()
-        if(!Object.hasOwn(labels,data.status))throw Error()
+        const {res,data}=await requestJSON<Order>('/api/shop?action=status&session_id='+encodeURIComponent(session!),{cache:'no-store'},16000)
+        if(!res.ok||!Object.prototype.hasOwnProperty.call(labels,data.status))throw Error()
         if(alive){
           setResult(data);setFailed(false)
           if(data.status==='pending'&&attempts++<3)timer=window.setTimeout(lookup,5500)

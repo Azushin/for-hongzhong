@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export type Terms = { sellerContact:string, dispatch:string, delivery:string, returns:string }
 export type Catalog = { mode:'closed'|'live'|'test'|'demo', available:boolean, stock:number, maxQuantity:number, price:number|null, shipping:number|null, terms:Terms|null }
@@ -21,5 +21,6 @@ export function useCatalog(enabled=true) {
     }).catch(()=>{if(active)setFailed(true)}).finally(()=>window.clearTimeout(timeout))
     return ()=>{active=false;controller.abort();window.clearTimeout(timeout)}
   },[attempt,enabled])
-  return {catalog,failed,reload:()=>{setCatalog(null);setFailed(false);setAttempt(a=>a+1)}}
+  const reload=useCallback(()=>{setCatalog(null);setFailed(false);setAttempt(a=>a+1)},[])
+  return {catalog,failed,reload}
 }
