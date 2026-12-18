@@ -3,10 +3,11 @@ import Stripe from 'stripe'
 export const sku = 'kochu-xigui-30g'
 export const title = '雲南・昔帰 プーアル生茶 ギフトセット（茶葉 6g × 5袋）'
 
+/** @returns {Stripe.Checkout.SessionCreateParams} */
 export function checkoutParameters(config, order, lang) {
   const metadata = { sku, orderId: order.orderId }
   return {
-    mode: 'payment', locale: lang, payment_method_types: ['card'],
+    mode: 'payment', locale: lang, allowed_payment_method_types: ['card'],
     adaptive_pricing: { enabled: false },
     client_reference_id: order.orderId,
     metadata, payment_intent_data: { metadata },
@@ -40,7 +41,9 @@ export function stripePayments(config, secret, webhookSecret) {
         expand: ['payment_intent.latest_charge'],
       })
       const intent = session.payment_intent
-      const charge = intent?.latest_charge
+      // Stripe 可能仅返回关联对象的编号，缺失明细时交由订单核对流程拦截。
+      const latest = typeof intent === 'string' ? null : intent?.latest_charge
+      const charge = typeof latest === 'string' ? null : latest
       // 退款中的订单也要暂停发货；仅将 Stripe 确认成功的退款计入金额。
       let refunded = 0
       let hold = !!charge?.disputed

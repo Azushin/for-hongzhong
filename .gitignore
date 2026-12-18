@@ -22,3 +22,7 @@ x64/
 *.shaderInc
 
 imgui.ini
+.netlify/
+.env
+.env.*
+!.env.example

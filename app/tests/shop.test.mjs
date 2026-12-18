@@ -136,6 +136,8 @@ test('Stripe 托管参数固定 JPY、日本配送、服务端价格、已确认
   const { config } = fixture(t)
   const id = randomUUID()
   const params = checkoutParameters(config,{orderId:id, quantity:2,expires:2000000000000},'ja')
+  assert.deepEqual(params.allowed_payment_method_types, ['card'])
+  assert.equal('payment_method_types' in params, false)
   assert.equal(params.line_items[0].price_data.unit_amount,5000)
   assert.equal(params.line_items[0].price_data.currency,'jpy')
   assert.deepEqual(params.shipping_address_collection.allowed_countries,['JP'])

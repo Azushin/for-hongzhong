@@ -2,7 +2,8 @@ import nodemailer from 'nodemailer'
 import { createContactHandler, mailbox } from '../server/contact.mjs'
 
 const password = process.env.CONTACT_GMAIL_APP_PASSWORD?.replace(/\s/g, '')
-const configured = /^[A-Za-z0-9]{16}$/.test(password ?? '')
+const configured = /^[A-Za-z0-9]{16}$/.test(password ?? '') &&
+  (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'production')
 const smtp = configured ? nodemailer.createTransport({
   host: 'smtp.gmail.com',
   port: 465,
