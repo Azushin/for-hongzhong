@@ -1,52 +1,37 @@
-import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
-import Lenis from 'lenis'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useEffect, useRef } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar'
 import Footer from './Footer'
+import { tr, useT } from '../hooks/useT'
 
-gsap.registerPlugin(ScrollTrigger)
+import { navItems } from './nav'
 
-interface LayoutProps {
-  children: React.ReactNode
+export function Intro({tag,title,desc}:{tag:string,title:string,desc?:string}){
+  return <header className="intro wrap"><span className="eyebrow">{tag}</span><h1>{title}</h1>{desc && <p>{desc}</p>}</header>
 }
 
-export default function Layout({ children }: LayoutProps) {
-  const location = useLocation()
-
+export default function Layout() {
+  const {pathname, search, state} = useLocation()
+  const t = useT()
+  const body = useRef<HTMLElement>(null)
   useEffect(() => {
-    const lenis = new Lenis({
-      lerp: 0.1,
-      duration: 1.2,
-    })
-
-    lenis.on('scroll', ScrollTrigger.update)
-
-    gsap.ticker.add((time) => {
-      lenis.raf(time * 1000)
-    })
-    gsap.ticker.lagSmoothing(0)
-
-    return () => {
-      lenis.destroy()
-      gsap.ticker.remove(lenis.raf as unknown as gsap.TickerCallback)
-    }
-  }, [])
-
-  useEffect(() => {
+    if (pathname === '/contact' && state?.contactFilter) return
     window.scrollTo(0, 0)
-    gsap.set(document.body, { scrollTop: 0 })
-    ScrollTrigger.refresh()
-  }, [location.pathname])
-
-  return (
-    <div className="min-h-[100dvh] flex flex-col">
-      <Navbar />
-      <main className="flex-1">
-        {children}
-      </main>
-      <Footer />
-    </div>
-  )
+    body.current?.focus({preventScroll:true})
+  }, [pathname, search, state])
+  useEffect(() => {
+    const label = navItems.find(([url])=>url===pathname)?.[1] ?? ({
+      '/shop':tr('昔帰 プーアル生茶','昔归普洱生茶','Xigui raw Pu-erh'),
+      '/order':tr('ご注文の確認','订单查询','Your order'),
+      '/privacy':tr('プライバシーポリシー','隐私政策','Privacy'),
+      '/disclaimer':tr('ご利用にあたって','使用须知','Site notice'),
+      '/commerce':tr('特定商取引法に基づく表記','交易条款','Commercial terms'),
+    }[pathname])
+    document.title= (label && pathname!=='/' ? t(label)+'｜' : '') + t(tr('鴻衷株式会社｜大阪・本町','鸿衷株式会社｜大阪·本町','Hongzhong · Osaka, Japan'))
+  },[pathname,t])
+  return <div className="site">
+    <Navbar />
+    <main tabIndex={-1} ref={body}><Outlet /></main>
+    <Footer />
+  </div>
 }

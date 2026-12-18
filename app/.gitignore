@@ -1,3 +1,16 @@
 node_modules
 dist
 .DS_Store
+.env
+.env.*
+!.env.example
+.vercel
+.netlify
+*.sqlite*
+*.db*
+*.log
+*.pem
+*.key
+*.p12
+*.tsbuildinfo
+coverage

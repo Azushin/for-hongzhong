@@ -20,4 +20,14 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    files: ['src/components/ui/*.tsx'],
+    rules: {
+      // 组件库公开的样式函数和上下文钩子与对应组件共享模块。
+      'react-refresh/only-export-components': ['error', {allowExportNames: [
+        'buttonVariants', 'badgeVariants', 'buttonGroupVariants', 'navigationMenuTriggerStyle',
+        'toggleVariants', 'useFormField', 'useSidebar',
+      ]}],
+    },
+  },
 ])

@@ -1,5 +1,5 @@
-import { useLanguage } from '../contexts/LanguageContext'
-import type { TranslationValue } from '../contexts/LanguageContext'
+import { useLanguage } from '../contexts/language'
+import type { TranslationValue } from '../contexts/language'
 
 export function useT() {
   const { t } = useLanguage()

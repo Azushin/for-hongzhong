@@ -1,35 +1,19 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react'
-
-type Language = 'ja' | 'zh' | 'en'
-
-interface LanguageContextType {
-  lang: Language
-  setLang: (lang: Language) => void
-  t: (obj: TranslationValue) => string
-}
-
-export type TranslationValue =
-  | { ja: string; zh: string; en: string }
-  | string
-
-const LanguageContext = createContext<LanguageContextType>({
-  lang: 'ja',
-  setLang: () => {},
-  t: (obj) => (typeof obj === 'string' ? obj : obj.ja),
-})
+import { useState, useCallback, useEffect } from 'react'
+import { LanguageContext, type Language, type TranslationValue } from './language'
 
 const STORAGE_KEY = 'hongzhong-language'
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>(() => {
-    const stored = localStorage.getItem(STORAGE_KEY)
+    let stored
+    try { stored = localStorage.getItem(STORAGE_KEY) } catch { return 'ja' }
     if (stored === 'ja' || stored === 'zh' || stored === 'en') return stored
     return 'ja'
   })
 
   const setLang = useCallback((newLang: Language) => {
     setLangState(newLang)
-    localStorage.setItem(STORAGE_KEY, newLang)
+    try { localStorage.setItem(STORAGE_KEY, newLang) } catch { /* 隐私模式下仍可切换本次页面语言 */ }
   }, [])
 
   const t = useCallback(
@@ -49,8 +33,4 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       {children}
     </LanguageContext.Provider>
   )
-}
-
-export function useLanguage() {
-  return useContext(LanguageContext)
 }
