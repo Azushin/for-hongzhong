@@ -44,7 +44,22 @@ function mailDelivery(env, createTransport) {
   return { sendMail: message => smtp.sendMail(message), inbox, from: config.from }
 }
 
-export function buildContactHandler(env, createTransport = nodemailer.createTransport, connect = productionDB) {
+// 固定投递地址和字段，邮件提醒不复制正文、姓名、订单号、查询码或浏览器请求头。
+function netlifyNotice(origin, post) {
+  return async (receipt, email) => {
+    if (origin !== 'https://kochuhealthcare.com') return false
+    const response = await post(origin + '/__forms.html', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ 'form-name': 'kochu-inquiry', receipt, email, trap: '' }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    })
+    return response.ok
+  }
+}
+
+export function buildContactHandler(env, createTransport = nodemailer.createTransport, connect = productionDB, post = fetch) {
   const origin = env.CONTACT_ORIGIN
   const manual = () => createContactHandler({ sendMail: null, origin })
   if ((env.VERCEL_ENV && env.VERCEL_ENV !== 'production') ||
@@ -57,6 +72,9 @@ export function buildContactHandler(env, createTransport = nodemailer.createTran
     try {
       board = createInbox({ db: connect(url, env.CONTACT_DATABASE_CA), adminToken: env.CONTACT_ADMIN_TOKEN, mode: 'live' })
     } catch { return manual() }
+    if (env.CONTACT_NOTIFY_EMAIL === 'netlify') {
+      return createContactHandler({ board, origin, notifyReceipt: netlifyNotice(origin, post) })
+    }
     if (env.CONTACT_NOTIFY_EMAIL !== '1') return createContactHandler({ board, origin })
   } else if (env.CONTACT_CHANNEL && env.CONTACT_CHANNEL !== 'mail') return manual()
 

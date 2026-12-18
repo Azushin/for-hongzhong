@@ -10,7 +10,7 @@ const notifications = {
   off: '未开启公司收件提醒，请定期查看后台。',
   pending: '尚未确认公司收件提醒，请核对公司邮箱。',
   failed: '未能确认公司收件提醒，留言已保存。请从这里回复顾客。',
-  accepted: '邮件服务已受理公司收件提醒。也可以在公司邮箱找到这封通知，直接点回复。',
+  accepted: '提醒已提交。请在公司邮箱核对受理编号和顾客邮箱，再点回复。若没收到提醒，可在这里用邮箱回复。',
 }
 type Status = keyof typeof statuses
 type Inquiry = {

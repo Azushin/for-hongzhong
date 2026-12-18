@@ -88,7 +88,7 @@ function createLimit(now, maximum=4) {
   return { perSource, perInbox }
 }
 
-export function createContactHandler({ sendMail, origin, inbox = mailbox, from = mailbox, now = Date.now, board = null, notifyEmail = false }) {
+export function createContactHandler({ sendMail, origin, inbox = mailbox, from = mailbox, now = Date.now, board = null, notifyEmail = false, notifyReceipt }) {
   const origins = new Set(['https://kochuhealthcare.com', 'https://www.kochuhealthcare.com', 'https://for-hongzhong.vercel.app'])
   if (origin && URL.canParse(origin) && new URL(origin).protocol === 'https:') {
     origins.add(new URL(origin).origin)
@@ -169,7 +169,8 @@ export function createContactHandler({ sendMail, origin, inbox = mailbox, from =
     }
     if (board) {
       // 由留言库在首次入库成功后触发，重复提交和演练均不发信。
-      const notify = board.mode === 'live' && notifyEmail ? deliver : undefined
+      const sendNotice = notifyReceipt ? id => notifyReceipt(id, result.data.email) : notifyEmail ? deliver : undefined
+      const notify = board.mode === 'live' ? sendNotice : undefined
       try { return reply(...await board.submit(result.data, notify)) }
       catch { return fail(503,'unconfirmed') }
     }
