@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
+import { ticketCode } from './inquiries.mjs'
 
 export const mailbox = 'hongzhonghealthcare@gmail.com'
 const maxBytes = 16 * 1024
 const topics = { product: '商品について', business: '法人のお見積もり', support: 'ご注文・返品', general: 'その他' }
 const oneLine = (max) => z.string().max(max).regex(/^[^\p{Cc}\u2028\u2029]*$/u).trim()
-const inquiry = z.object({
+const fields = z.object({
   type: z.enum(['product', 'business', 'support', 'general']),
   name: oneLine(80).pipe(z.string().min(1)),
   email: oneLine(254).pipe(z.email()),
@@ -16,7 +17,10 @@ const inquiry = z.object({
   order: oneLine(80).optional(),
   consent: z.literal(true),
   website: z.literal('').optional(),
-}).strict().refine((v) => v.type !== 'business' || Boolean(v.company))
+}).strict()
+const validCompany = v => v.type !== 'business' || Boolean(v.company)
+const inquiry = fields.refine(validCompany)
+const note = fields.extend({ ticket:ticketCode, email:fields.shape.email.optional() }).refine(validCompany)
 
 // 用户输入不能指定发件人、收件人、附件或任意邮件头。
 function makeMessage(v, id, from, inbox) {
@@ -58,7 +62,7 @@ async function readBody(req) {
 }
 
 // 对单个函数实例限流，散列短时驻留内存，跨实例限流由托管平台负责。
-function createLimit(now) {
+function createLimit(now, maximum=4) {
   const hits = new Map()
   const salt = randomBytes(16)
   const windowMs = 10 * 60 * 1000
@@ -71,7 +75,7 @@ function createLimit(now) {
     if (!hits.has(key) && hits.size >= 1024) return false
     const item = hits.get(key) ?? { count: 0, expires: time + windowMs }
     hits.set(key, item)
-    return ++item.count <= 4
+    return ++item.count <= maximum
   }
   function perInbox() {
     const time = now()
@@ -81,12 +85,18 @@ function createLimit(now) {
   return { perSource, perInbox }
 }
 
-export function createContactHandler({ sendMail, origin, inbox = mailbox, from = mailbox, now = Date.now }) {
+export function createContactHandler({ sendMail, origin, inbox = mailbox, from = mailbox, now = Date.now, board = null }) {
   const origins = new Set(['https://kochuhealthcare.com', 'https://www.kochuhealthcare.com', 'https://for-hongzhong.vercel.app'])
   if (origin && URL.canParse(origin) && new URL(origin).protocol === 'https:') {
     origins.add(new URL(origin).origin)
   }
+  if (board) {
+    origins.clear()
+    origins.add(origin || 'https://kochuhealthcare.com')
+  }
   const hosts = new Set([...origins].map((site) => new URL(site).host))
+  const lookups = createLimit(now, 50)
+  const denied = createLimit(now, 12)
   const belowLimit = createLimit(now)
   return async function contact(req, res) {
     res.setHeader('Cache-Control', 'private, no-store')
@@ -96,8 +106,15 @@ export function createContactHandler({ sendMail, origin, inbox = mailbox, from =
       res.end(JSON.stringify(body))
     }
     const fail = (status, code) => reply(status, { ok: false, code })
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+    res.setHeader('Referrer-Policy', 'no-referrer')
     const knownHost = hosts.has(req.headers.host)
+    const params = new URL(req.url || '/api/contact', 'http://localhost').searchParams
+    const action = params.get('action') ?? 'submit'
+    if (params.has('ticket') || params.has('token')) return fail(400, 'invalid')
     if (req.method === 'GET') {
+      if (action !== 'submit') return fail(405, 'method')
+      if (board && knownHost) return reply(200, { enabled:true, channel:'inbox', mode:board.mode })
       return reply(200, { enabled: Boolean(sendMail) && knownHost })
     }
     if (req.method !== 'POST') {
@@ -108,10 +125,15 @@ export function createContactHandler({ sendMail, origin, inbox = mailbox, from =
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
       return fail(403, 'origin')
     }
-    if (!sendMail) return fail(503, 'manual')
+    if (!['submit','list','lookup','update'].includes(action)) return fail(400,'invalid')
+    if (!board && (action !== 'submit' || !sendMail)) return fail(503, 'manual')
+    const admin = action === 'list' || action === 'update'
+    if (admin && !board.authorized(req.headers.authorization)) {
+      return denied.perSource(req) ? fail(401,'unauthorized') : fail(429,'limit')
+    }
     if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) return fail(415, 'format')
     if (Number(req.headers['content-length']) > maxBytes) return fail(413, 'size')
-    if (!belowLimit.perSource(req)) {
+    if (!admin && !(action === 'lookup' ? lookups : belowLimit).perSource(req)) {
       res.setHeader('Retry-After', '600')
       return fail(429, 'limit')
     }
@@ -122,11 +144,19 @@ export function createContactHandler({ sendMail, origin, inbox = mailbox, from =
       return fail(400, 'invalid')
     }
     if (payload === undefined) return fail(413, 'size')
-    const result = inquiry.safeParse(payload)
+    if (action !== 'submit') {
+      try { return reply(...await board[action](payload)) }
+      catch { return fail(503,'unavailable') }
+    }
+    const result = (board ? note : inquiry).safeParse(payload)
     if (!result.success) return fail(400, 'invalid')
     if (!belowLimit.perInbox()) {
       res.setHeader('Retry-After', '600')
       return fail(429, 'limit')
+    }
+    if (board) {
+      try { return reply(...await board.submit(result.data)) }
+      catch { return fail(503,'unconfirmed') }
     }
     const id = randomBytes(6).toString('hex').toUpperCase()
     try {

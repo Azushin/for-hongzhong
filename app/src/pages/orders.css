@@ -169,6 +169,9 @@
   .hz-orders .hz-actions button { flex-grow: 1; padding-inline: 10px; }
 }
 @media (max-width: 440px) {
+  .hz-orders:not(.hz-inbox) .hz-brand small { display:none; }
+  .hz-orders .hz-top .hz-inner { gap:6px; }
+  .hz-orders .hz-top :is(a,button) { font-size:14px; white-space:nowrap; }
   .hz-orders form.hz-stock { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px; }
   .hz-orders .hz-stock input { width: 100%; padding-inline: 8px; }
   .hz-orders .hz-stock button { padding-inline: 8px; }

@@ -1,0 +1,40 @@
+.hz-inbox .hz-inner { max-width: 1024px; }
+.hz-inbox .hz-list section:first-child { border-top: none; }
+.hz-inbox .ib-row {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 15px;
+  gap: 4px 10px;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  grid-template-areas: "meta status icon" "title title title" "preview preview preview" "date date date";
+}
+.hz-inbox .ib-row .ib-meta { grid-area: meta; color: var(--muted); font-size: 13px; }
+.hz-inbox .ib-row time { grid-area: date; color: var(--muted); font-size: 12px; }
+.hz-inbox .ib-tag { grid-area: status; justify-self: end; padding: 4px 9px; border-radius: 5px; background: #eeeee5; color: var(--muted); font-size: 13px; }
+.hz-inbox .ib-tag[data-status=new] { background: #fbeadb; color: #823913; }
+.hz-inbox .ib-tag[data-status=processing] { background: #e1ebf1; color: #22506a; }
+.hz-inbox .ib-tag[data-status=answered] { background: #daede3; color: #124833; }
+.hz-inbox .ib-row svg { grid-area: icon; }
+.hz-inbox .ib-row[aria-expanded=true] { background: #edf2e9; }
+.hz-inbox .ib-row[aria-expanded=true] svg { transform: rotate(180deg); }
+.hz-inbox .ib-name { grid-area: title; font-weight: 650; font-size: 16px; }
+.hz-inbox .ib-preview { grid-area: preview; font-weight: 400; color: #476358; }
+.hz-inbox .ib-preview, .hz-inbox .ib-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hz-inbox .hz-detail dl { margin: 8px 0 0; }
+.hz-inbox .hz-detail dl div { display: grid; grid-template-columns: 5.5em minmax(0,1fr); padding-block: 4px; gap: 8px; }
+.hz-inbox .hz-detail dt { color: var(--muted); }
+.hz-inbox .hz-detail dd { margin: 0; }
+.hz-inbox .ib-text { white-space: pre-wrap; line-height: 1.8; user-select: text; }
+.hz-inbox .ib-sent { margin-top: 12px; padding: 14px; border-left: 3px solid #689580; background: #edf2e9; }
+.hz-inbox .ib-orders { margin-top: 16px; }
+@media (min-width: 761px) {
+  .hz-inbox .ib-row {
+    padding: 19px 24px;
+    gap: 4px 18px;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) auto 18px;
+    grid-template-areas: "meta title status icon" "date preview status icon";
+  }
+}

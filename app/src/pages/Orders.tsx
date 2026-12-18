@@ -504,6 +504,7 @@ export default function Orders() {
       <header className="hz-top">
         <div className="hz-inner">
           <span className="hz-brand"><Leaf size={23} />鴻衷 <small>运营台</small></span>
+          <a href="#/inbox">咨询后台</a>
           {page ? <button type="button" onClick={() => lock()}><LogOut size={17} />退出后台</button>
             : <a href="#/"><ArrowLeft size={17} />返回官网</a>}
         </div>

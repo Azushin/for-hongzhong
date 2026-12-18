@@ -1,6 +1,8 @@
 import nodemailer from 'nodemailer'
 import { z } from 'zod'
 import { createContactHandler, mailbox } from '../server/contact.mjs'
+import { createInbox } from '../server/inquiries.mjs'
+import { productionDB } from '../server/shop-db.mjs'
 
 function sender(env) {
   // 指定外部发信服务后，配置不全时保持手动模式，避免误用另一个账号发送。
@@ -24,6 +26,17 @@ export function buildContactHandler(env, createTransport = nodemailer.createTran
   const origin = env.CONTACT_ORIGIN
   const manual = () => createContactHandler({ sendMail: null, origin })
   if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production') return manual()
+  // 留言与邮件互斥，留言配置出错时绝不转发至其他服务。
+  if (env.CONTACT_CHANNEL === 'inbox') {
+    const url = env.CONTACT_DATABASE_URL || env.SHOP_DATABASE_URL
+    if (!/^postgres(?:ql)?:\/\//.test(url || '') ||
+        (origin && !/^https:\/\/[a-z0-9.-]+$/.test(origin))) return manual()
+    try {
+      const board = createInbox({ db:productionDB(url), adminToken:env.CONTACT_ADMIN_TOKEN, mode:'live' })
+      return createContactHandler({board, origin})
+    } catch { return manual() }
+  }
+  if (env.CONTACT_CHANNEL && env.CONTACT_CHANNEL !== 'mail') return manual()
   const config = sender(env)
   const inbox = (env.CONTACT_INBOX ?? mailbox).trim()
   if (!config || !z.email().max(254).safeParse(inbox).success) return manual()

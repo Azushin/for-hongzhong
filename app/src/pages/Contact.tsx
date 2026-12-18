@@ -6,6 +6,7 @@ import {
 import { useT, tr } from '../hooks/useT'
 import { products } from '../catalog'
 import { isWeChat } from '../lib/embedded'
+import { carryTicket } from '../lib/inquiry'
 import './contact.css'
 
 const mailbox = 'hongzhonghealthcare@gmail.com'
@@ -17,13 +18,16 @@ const topics = [
 ]
 
 type Draft = { subject: string; text: string }
-type Mode = 'checking' | 'manual' | 'online'
+type Mode = 'checking' | 'manual' | 'online' | 'demo' | 'live'
+const lookupLabel = tr('回答を確認する', '查看回复', 'Check reply')
+const ticketLabel = tr('照会コード', '保密查询码', 'Private lookup code')
 type Notice = 'invalid' | 'limit' | 'unconfirmed' | ''
 
 function CopyText({ value, label, link = false }: { value: string; label: string; link?: boolean }) {
   const t = useT()
   const field = useRef<HTMLTextAreaElement>(null)
   const address = value === mailbox
+  const code = /^[0-9A-F]{32}$/.test(value)
   const [result, setResult] = useState<'copied' | 'select' | ''>('')
   useEffect(() => {
     if (result === 'select') {
@@ -46,9 +50,9 @@ function CopyText({ value, label, link = false }: { value: string; label: string
   return (
     <div className="hc-copyable">
       {link && !isWeChat() && result !== 'select' ? <a href={'mailto:' + mailbox}>{mailbox}</a> :
-        <textarea ref={field} className={address ? 'hc-mail-value' : undefined} readOnly inputMode="none"
-          aria-label={address ? t(tr('宛先', '收件地址', 'Recipient')) : t(tr('メール本文', '邮件正文', 'Email body'))}
-          rows={address ? 2 : 7} value={value} onClick={e => e.currentTarget.select()} />}
+        <textarea ref={field} className={address ? 'hc-mail-value' : code ? 'hc-code' : undefined} readOnly inputMode="none"
+          aria-label={code ? t(ticketLabel) : address ? t(tr('宛先', '收件地址', 'Recipient')) : t(tr('メール本文', '邮件正文', 'Email body'))}
+          rows={address || code ? 2 : 7} value={value} onClick={e => e.currentTarget.select()} />}
       <button type="button" className="hc-copy" onClick={copy} aria-live="polite">
         {result === 'copied' ? <Check size={16} /> : <Copy size={16} />}
         {result === 'copied' ? t(tr('コピー済み', '已复制', 'Copied')) : label}
@@ -110,6 +114,9 @@ export default function Contact() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [notice, setNotice] = useState<Notice>('')
   const [receipt, setReceipt] = useState('')
+  const [ticket, setTicket] = useState('')
+  const previous = useRef({ payload: '', code: '' })
+  const inbox = mode === 'demo' || mode === 'live'
   const outcome = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
   const isCompany = topic.type === 'business'
@@ -120,8 +127,13 @@ export default function Contact() {
     let current = true
     const timer = window.setTimeout(() => controller.abort(), 4500)
     fetch('/api/contact', { signal: controller.signal, cache: 'no-store', redirect: 'error' })
-      .then(async r => r.ok && (await r.json()).enabled === true)
-      .then(ready => { if (current) setMode(ready ? 'online' : 'manual') })
+      .then(async r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!current) return
+        if (data?.enabled !== true) setMode('manual')
+        else if (data.channel === 'inbox' && (data.mode === 'demo' || data.mode === 'live')) setMode(data.mode)
+        else setMode(data.channel === 'inbox' ? 'manual' : 'online')
+      })
       .catch(() => { if (current) setMode('manual') })
       .finally(() => window.clearTimeout(timer))
     return () => {
@@ -134,13 +146,14 @@ export default function Contact() {
   useEffect(() => {
     if (!notice && !receipt && !draft) return
     outcome.current?.focus({ preventScroll: true })
-    outcome.current?.scrollIntoView({ block: draft ? 'start' : 'nearest' })
-  }, [notice, receipt, draft])
+    outcome.current?.scrollIntoView({ block: draft || ticket ? 'start' : 'nearest' })
+  }, [notice, receipt, draft, ticket])
 
   function clearOutcome() {
     setDraft(null)
     setNotice('')
     setReceipt('')
+    setTicket('')
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -152,7 +165,7 @@ export default function Contact() {
     const data = {
       type: topic.type,
       name: get('name'),
-      email: get('email'),
+      email: get('email') || undefined,
       message: get('message'),
       company: get('company') || undefined,
       quantity: get('quantity') || undefined,
@@ -162,7 +175,7 @@ export default function Contact() {
       consent: fields.has('consent'),
     }
     clearOutcome()
-    if (!data.name || !data.message || !data.email || !data.consent || (isCompany && !data.company)) {
+    if (!data.name || !data.message || (!inbox && !data.email) || !data.consent || (isCompany && !data.company)) {
       setNotice('invalid')
       return
     }
@@ -186,11 +199,21 @@ export default function Contact() {
     setSending(true)
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort(), 20000)
+    let code = ''
     try {
+      if (inbox) {
+        // 同一份表单在超时后重试时沿用原码，仅在当前页面内存中保留。
+        const payload = JSON.stringify(data)
+        if (previous.current.payload !== payload) {
+          const bytes = crypto.getRandomValues(new Uint8Array(16))
+          previous.current = { payload, code: Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('').toUpperCase() }
+        }
+        code = previous.current.code
+      }
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(inbox ? { ...data, ticket: code } : data),
         signal: controller.signal,
         redirect: 'error',
       })
@@ -200,16 +223,20 @@ export default function Contact() {
       }
       if (response.status === 429) {
         setNotice('limit')
-        setDraft(manual)
+        if (!inbox) setDraft(manual)
         return
       }
       const result = await response.json()
-      if (!response.ok || result.ok !== true || !/^[0-9A-F]{12}$/.test(result.id)) throw new Error()
+      if (!response.ok || result.ok !== true || typeof result.id !== 'string' || !/^[0-9A-F]{12}$/.test(result.id)
+        || inbox !== (result.channel === 'inbox')) throw new Error()
       form.reset()
+      previous.current = { payload: '', code: '' }
       setReceipt(result.id)
+      setTicket(code)
     } catch {
       setNotice('unconfirmed')
-      setDraft(manual)
+      if (inbox) setTicket(code)
+      else setDraft(manual)
     } finally {
       window.clearTimeout(timer)
       inFlight.current = false
@@ -235,6 +262,7 @@ export default function Contact() {
             '选茶、企业赠礼或订单售后，欢迎与我们联系。',
             'We can help with tea selection, corporate gifts and existing orders.',
           ))}</p>
+          {inbox && <Link className="textlink hc-lookup" to="/inquiry">{t(lookupLabel)}<ArrowUpRight size={16}/></Link>}
         </header>
 
         <aside className="hc-channels" aria-label={t(tr('連絡先', '联系方式', 'Contact details'))}>
@@ -254,7 +282,11 @@ export default function Contact() {
         </aside>
 
         <form className="hc-form" onSubmit={submit} onChange={clearOutcome} aria-busy={sending}>
-          <fieldset disabled={sending}>
+          {inbox && <div className="hc-info">
+            {mode === 'demo' && <strong>{t(tr('テスト専用です。実際の個人情報は入力しないでください。','本机演练，请勿填写真实个人资料。','Demo only. Do not enter real personal information.'))}</strong>}
+            {t(tr('送信後に表示される照会コードで、このサイトから回答を確認できます。メールの自動通知はありません。','提交后请保存查询码，凭码回到本站查看回复。系统不会自动发送邮件通知。','Keep the code shown after submission to check our reply here. No automatic email notifications are sent.'))}
+          </div>}
+          <fieldset disabled={sending} hidden={inbox && !!receipt}>
             <legend>{t(tr('お問い合わせの種類', '咨询类型', 'How can we help?'))}</legend>
             <div className="hc-topics">
               {topics.map(({ type, title, Icon }) => (
@@ -287,9 +319,9 @@ export default function Contact() {
               <label>{t(tr('お名前', '姓名', 'Name'))}
                 <input name="name" autoComplete="name" enterKeyHint="next" required maxLength={80} />
               </label>
-              <label>{t(tr('返信先メールアドレス', '回复邮箱', 'Email for replies'))}
+              <label>{inbox ? <>{t(tr('連絡用メールアドレス', '联系邮箱', 'Contact email'))}{optional}</> : t(tr('返信先メールアドレス', '回复邮箱', 'Email for replies'))}
                 <input name="email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" enterKeyHint="next" spellCheck={false}
-                  required maxLength={254} pattern=".+@.+\..+" placeholder="name@example.com" />
+                  required={!inbox} maxLength={254} pattern=".+@.+\..+" placeholder="name@example.com" />
               </label>
               <label className="hc-full">{t(tr('お問い合わせ内容', '咨询内容', 'Message'))}
                 <textarea key={preset} defaultValue={preset} name="message" maxLength={1200} required rows={5} aria-describedby="hc-hint"
@@ -314,13 +346,14 @@ export default function Contact() {
             <button className="hc-button hc-submit" type="submit" disabled={mode === 'checking' || sending}>
               {mode === 'checking' ? t(tr('確認中…', '检查中…', 'Checking…'))
                 : sending ? t(tr('送信中…', '发送中…', 'Sending…'))
+                : inbox ? t(tr('お問い合わせを送信', '提交留言', 'Submit inquiry'))
                 : mode === 'online' ? t(tr('お問い合わせを送信', '发送咨询', 'Send inquiry'))
                 : t(tr('メールの下書きを作成', '生成邮件草稿', 'Prepare email draft'))}
-              {mode === 'online' ? <Send size={17} /> : <ArrowUpRight size={18} />}
+              {mode === 'online' || inbox ? <Send size={17} /> : <ArrowUpRight size={18} />}
             </button>
           </fieldset>
           <div className="hc-outcome" ref={outcome} tabIndex={-1} aria-live="polite">
-            {receipt && <div className="hc-receipt" role="status">
+            {receipt && !inbox && <div className="hc-receipt" role="status">
               <CircleCheck size={21} />{t(tr('メールサーバーが受け付けました。受付番号　', '邮件服务器已受理，查询编号为 ', 'Our mail server accepted your message. Reference '))}{receipt}
             </div>}
             {notice && <p className="hc-alert" role="alert">
@@ -328,6 +361,23 @@ export default function Contact() {
                 : notice === 'invalid' ? t(tr('お名前、メールアドレス、入力内容をご確認ください。', '请检查姓名、邮箱和咨询内容。', 'Check your name, email and message.'))
                 : t(tr('受付を確認できませんでした。お急ぎの場合はお電話ください。', '未能确认是否受理。如需尽快确认，请电话联系。', 'We could not confirm receipt. Please call for urgent inquiries.'))}
             </p>}
+            {inbox && ticket && <section className="hc-ticket">
+              {receipt && <h2><CircleCheck size={22}/>{t(tr('受付が完了しました','留言已受理','Inquiry received'))}</h2>}
+              {receipt ? <p>{t(tr('受付番号　', '受理编号　', 'Reference '))}<b>{receipt}</b></p> :
+                <p>{t(tr('このコードで受付状況を確認してください。確認できない場合は、内容を変えずに再送してください。','请先凭下方查询码核对受理状态。查不到时，可保持原文重试。','Check the code below before retrying. If no record is found, retry without changing the message.'))}</p>}
+              <strong>{t(ticketLabel)}</strong>
+              <CopyText key={ticket} value={ticket} label={t(tr('照会コードをコピー','复制查询码','Copy lookup code'))}/>
+              <p>{t(tr('この画面を離れる前にコードを保存してください。コードを知る人は回答を閲覧できます。第三者と共有しないでください。','离开前请保存查询码。任何持码人都能查看回复，请勿分享。','Save the code before leaving. Anyone with it can read the reply. Keep it private.'))}</p>
+              <div className="hc-actions">
+                <Link className="hc-button" to="/inquiry" onClick={event => {
+                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey) carryTicket(ticket)
+                }}>{t(lookupLabel)}<ArrowUpRight size={17}/></Link>
+                {receipt && <button type="button" className="hc-copy" onClick={() => {
+                  clearOutcome()
+                  document.querySelector('.hc-form')?.scrollIntoView({block:'start'})
+                }}>{t(tr('別のお問い合わせ','另写留言','New inquiry'))}</button>}
+              </div>
+            </section>}
             {draft && <MailDraft draft={draft} />}
           </div>
         </form>
