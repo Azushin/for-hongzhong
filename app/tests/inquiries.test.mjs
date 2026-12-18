@@ -9,7 +9,7 @@ import {buildContactHandler} from '../api/contact.mjs'
 const key=randomBytes(32).toString('hex')
 const site='https://kochuhealthcare.com'
 const input=()=>({ticket:randomBytes(16).toString('hex').toUpperCase(), type:'business', consent:true,
-  name:'試験用',company:'法人テスト',quantity:'15',message:'昔帰の贈答用について、質問があります。'})
+  name:'試験用',email:'visitor+tea@example.org',company:'法人テスト',quantity:'15',message:'昔帰の贈答用について、質問があります。'})
 const auth={authorization:'Bearer '+key}
 function client(handler=createContactHandler({board:demoInbox(key)})){
   return async (action,body,headers={},method='POST')=>{
@@ -21,8 +21,9 @@ function client(handler=createContactHandler({board:demoInbox(key)})){
   }
 }
 
-test('顾客不需要邮箱，站内受理、编号、管理员处理和凭码查看回复',async()=>{
+test('邮箱必填，凭码可另查处理进度与站内回复',async()=>{
   const call=client(), note=input()
+  assert.equal((await call('',{...note,email:undefined})).statusCode,400)
   assert.deepEqual((await call('',undefined,{},'GET')).value,{enabled:true,channel:'inbox',mode:'demo'})
   const {value}=await call('',note)
   assert.match(value.id,/^[A-F0-9]{12}$/)
@@ -38,12 +39,44 @@ test('顾客不需要邮箱，站内受理、编号、管理员处理和凭码�
   const answer={...update,version:2,status:'answered',reply:'ご相談ありがとうございます。'}
   assert.equal((await call('update',answer,auth)).statusCode,200)
   const read=await call('lookup',{ticket:note.ticket})
-  assert.deepEqual(Object.keys(read.value).sort(),['id','mode','reply','status','updatedAt'])
+  assert.deepEqual(Object.keys(read.value).sort(),['emailRepliedAt','id','mode','reply','status','updatedAt'])
+  assert.equal(read.value.emailRepliedAt,null)
   assert.equal(read.value.reply,answer.reply)
   assert.equal(read.value.status,'answered')
   assert.equal((await call('update',{...answer,version:3,status:'closed'},auth)).statusCode,200)
   assert.equal((await call('lookup',{ticket:note.ticket})).value.reply,answer.reply)
   assert.equal((await call('update',{...answer,version:4},auth)).statusCode,409)
+})
+
+test('手动登记邮件只更新进度和内部记录，顾客查不到邮箱、私有备忘或通知结果',async()=>{
+  const call=client(), submission=input()
+  const {value:{id}}=await call('',submission)
+  const note='社内メモ・見積もり提出済み'
+  const record={id,version:1,note}
+  const query=async()=> (await call('lookup',{ticket:submission.ticket})).value
+  const read=async()=> (await call('list',{offset:0},auth)).value.items[0]
+  assert.equal((await call('record-email',record)).statusCode,401)
+  for(const change of [{to:'other@example.net'},{note:'字'.repeat(1201)},{reply:'公開不可'}]) {
+    assert.equal((await call('record-email',{...record,...change},auth)).statusCode,400)
+  }
+  assert.equal((await read()).notification,'off')
+  assert.equal((await query()).status,'new')
+  assert.equal((await call('record-email',record,auth)).statusCode,200)
+  assert.equal((await call('record-email',record,auth)).statusCode,409)
+  const item=await read()
+  assert.deepEqual(item.emailLog,[{at:item.emailRepliedAt,note}])
+  assert.equal(item.email,submission.email)
+  assert.ok(Number.isFinite(Date.parse(item.emailRepliedAt)))
+  assert.deepEqual(await query(),{mode:'demo',id,status:'answered',reply:'',updatedAt:item.updatedAt,emailRepliedAt:item.emailRepliedAt})
+  assert.equal((await call('update',{id,version:2,status:'processing',reply:''},auth)).statusCode,400)
+  const published='ご連絡ありがとうございます。'
+  assert.equal((await call('update',{id,version:2,status:'answered',reply:published},auth)).statusCode,200)
+  assert.equal((await call('record-email',{id,version:3,note:''},auth)).statusCode,200)
+  assert.equal((await read()).emailLog.length,2)
+  assert.equal((await call('update',{id,version:4,status:'closed',reply:published},auth)).statusCode,200)
+  assert.equal((await call('record-email',{id,version:5,note},auth)).statusCode,409)
+  assert.equal((await query()).reply,published)
+  assert.equal(JSON.stringify(await query()).includes(note),false)
 })
 
 test('重复提交、错误码、越权读取和查码链接均不会暴露其他人的留言',async()=>{

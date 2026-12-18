@@ -5,7 +5,7 @@ import { createInbox } from '../server/inquiries.mjs'
 import { productionDB } from '../server/shop-db.mjs'
 
 function sender(env) {
-  // 指定外部发信服务后，配置不全时保持手动模式，避免误用另一个账号发送。
+  // 指定外部发信服务后，配置不全时禁用发信，避免误用另一个账号发送。
   if (Object.keys(env).some(key => key.startsWith('CONTACT_SMTP_'))) {
     const host = env.CONTACT_SMTP_HOST?.trim()
     const port = env.CONTACT_SMTP_PORT?.trim() ?? '465'
@@ -22,24 +22,10 @@ function sender(env) {
   return { host: 'smtp.gmail.com', port: 465, user: mailbox, pass, from: mailbox }
 }
 
-export function buildContactHandler(env, createTransport = nodemailer.createTransport) {
-  const origin = env.CONTACT_ORIGIN
-  const manual = () => createContactHandler({ sendMail: null, origin })
-  if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production') return manual()
-  // 留言与邮件互斥，留言配置出错时绝不转发至其他服务。
-  if (env.CONTACT_CHANNEL === 'inbox') {
-    const url = env.CONTACT_DATABASE_URL || env.SHOP_DATABASE_URL
-    if (!/^postgres(?:ql)?:\/\//.test(url || '') ||
-        (origin && !/^https:\/\/[a-z0-9.-]+$/.test(origin))) return manual()
-    try {
-      const board = createInbox({ db:productionDB(url), adminToken:env.CONTACT_ADMIN_TOKEN, mode:'live' })
-      return createContactHandler({board, origin})
-    } catch { return manual() }
-  }
-  if (env.CONTACT_CHANNEL && env.CONTACT_CHANNEL !== 'mail') return manual()
+function mailDelivery(env, createTransport) {
   const config = sender(env)
   const inbox = (env.CONTACT_INBOX ?? mailbox).trim()
-  if (!config || !z.email().max(254).safeParse(inbox).success) return manual()
+  if (!config || !z.email().max(254).safeParse(inbox).success) return null
 
   const smtp = createTransport({
     host: config.host, port: config.port,
@@ -55,10 +41,30 @@ export function buildContactHandler(env, createTransport = nodemailer.createTran
     logger: false,
     debug: false,
   })
-  return createContactHandler({
-    sendMail: message => smtp.sendMail(message),
-    origin, inbox, from: config.from,
-  })
+  return { sendMail: message => smtp.sendMail(message), inbox, from: config.from }
+}
+
+export function buildContactHandler(env, createTransport = nodemailer.createTransport, connect = productionDB) {
+  const origin = env.CONTACT_ORIGIN
+  const manual = () => createContactHandler({ sendMail: null, origin })
+  if ((env.VERCEL_ENV && env.VERCEL_ENV !== 'production') ||
+      (env.CONTEXT && env.CONTEXT !== 'production')) return manual()
+  let board
+  if (env.CONTACT_CHANNEL === 'inbox') {
+    const url = env.CONTACT_DATABASE_URL || env.SHOP_DATABASE_URL
+    if (!/^postgres(?:ql)?:\/\//.test(url || '') ||
+        (origin && !/^https:\/\/[a-z0-9.-]+$/.test(origin))) return manual()
+    try {
+      board = createInbox({ db: connect(url), adminToken: env.CONTACT_ADMIN_TOKEN, mode: 'live' })
+    } catch { return manual() }
+    if (env.CONTACT_NOTIFY_EMAIL !== '1') return createContactHandler({ board, origin })
+  } else if (env.CONTACT_CHANNEL && env.CONTACT_CHANNEL !== 'mail') return manual()
+
+  // 留言库优先。若已开启通知但邮件配置不可用，仍受理留言并记录通知失败。
+  let delivery
+  try { delivery = mailDelivery(env, createTransport) }
+  catch { delivery = null }
+  return createContactHandler({ board, origin, notifyEmail: Boolean(board), ...delivery })
 }
 
 export default buildContactHandler(process.env)

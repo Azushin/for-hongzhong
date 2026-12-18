@@ -23,7 +23,7 @@ export default function Layout() {
     const label = navItems.find(([url])=>url===pathname)?.[1] ?? ({
       '/shop':tr('昔帰 プーアル生茶','昔归普洱生茶','Xigui raw Pu-erh'),
       '/order':tr('ご注文の確認','订单查询','Your order'),
-      '/inquiry':tr('お問い合わせの回答','咨询回复','Inquiry reply'),
+      '/inquiry':tr('お問い合わせの対応状況','咨询进度','Inquiry status'),
       '/privacy':tr('プライバシーポリシー','隐私政策','Privacy'),
       '/disclaimer':tr('ご利用にあたって','使用须知','Site notice'),
       '/commerce':tr('特定商取引法に基づく表記','交易条款','Commercial terms'),

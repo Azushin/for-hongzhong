@@ -20,7 +20,7 @@ const fields = z.object({
 }).strict()
 const validCompany = v => v.type !== 'business' || Boolean(v.company)
 const inquiry = fields.refine(validCompany)
-const note = fields.extend({ ticket:ticketCode, email:fields.shape.email.optional() }).refine(validCompany)
+const note = fields.extend({ ticket: ticketCode }).refine(validCompany)
 
 // 用户输入不能指定发件人、收件人、附件或任意邮件头。
 function makeMessage(v, id, from, inbox) {
@@ -85,7 +85,7 @@ function createLimit(now, maximum=4) {
   return { perSource, perInbox }
 }
 
-export function createContactHandler({ sendMail, origin, inbox = mailbox, from = mailbox, now = Date.now, board = null }) {
+export function createContactHandler({ sendMail, origin, inbox = mailbox, from = mailbox, now = Date.now, board = null, notifyEmail = false }) {
   const origins = new Set(['https://kochuhealthcare.com', 'https://www.kochuhealthcare.com', 'https://for-hongzhong.vercel.app'])
   if (origin && URL.canParse(origin) && new URL(origin).protocol === 'https:') {
     origins.add(new URL(origin).origin)
@@ -125,9 +125,9 @@ export function createContactHandler({ sendMail, origin, inbox = mailbox, from =
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
       return fail(403, 'origin')
     }
-    if (!['submit','list','lookup','update'].includes(action)) return fail(400,'invalid')
+    const admin = ['list', 'update', 'record-email'].includes(action)
+    if (!admin && action !== 'submit' && action !== 'lookup') return fail(400, 'invalid')
     if (!board && (action !== 'submit' || !sendMail)) return fail(503, 'manual')
-    const admin = action === 'list' || action === 'update'
     if (admin && !board.authorized(req.headers.authorization)) {
       return denied.perSource(req) ? fail(401,'unauthorized') : fail(429,'limit')
     }
@@ -154,19 +154,23 @@ export function createContactHandler({ sendMail, origin, inbox = mailbox, from =
       res.setHeader('Retry-After', '600')
       return fail(429, 'limit')
     }
+    async function deliver(id) {
+      if (!sendMail) return false
+      try {
+        const receipt = await sendMail(makeMessage(result.data, id, from, inbox))
+        return receipt?.accepted?.length === 1 && receipt.accepted[0] === inbox && !receipt.rejected?.length
+      } catch {
+        // 不把 SMTP 错误、来信内容或用户数据回显给浏览器。
+        return false
+      }
+    }
     if (board) {
-      try { return reply(...await board.submit(result.data)) }
+      // 由留言库在首次入库成功后触发，重复提交和演练均不发信。
+      const notify = board.mode === 'live' && notifyEmail ? deliver : undefined
+      try { return reply(...await board.submit(result.data, notify)) }
       catch { return fail(503,'unconfirmed') }
     }
     const id = randomBytes(6).toString('hex').toUpperCase()
-    try {
-      const receipt = await sendMail(makeMessage(result.data, id, from, inbox))
-      if (receipt?.accepted?.length === 1 && receipt.accepted[0] === inbox && !receipt.rejected?.length) {
-        return reply(200, { ok: true, id })
-      }
-    } catch {
-      // 不把 SMTP 错误、来信内容或用户数据回显给浏览器。
-    }
-    return fail(502, 'unconfirmed')
+    return await deliver(id) ? reply(200, { ok: true, id }) : fail(502, 'unconfirmed')
   }
 }

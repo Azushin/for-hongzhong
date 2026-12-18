@@ -30,6 +30,19 @@
 .hz-inbox .ib-text { white-space: pre-wrap; line-height: 1.8; user-select: text; }
 .hz-inbox .ib-sent { margin-top: 12px; padding: 14px; border-left: 3px solid #689580; background: #edf2e9; }
 .hz-inbox .ib-orders { margin-top: 16px; }
+.hz-inbox .ib-mail .hz-actions { margin: 14px 0 10px; }
+.hz-inbox fieldset:disabled .ib-mail a { pointer-events: none; opacity: .6; }
+.hz-inbox .ib-mail a.hz-primary { color: #fff; background: var(--ink); border-color: var(--ink); }
+.hz-inbox .ib-mail a.hz-primary:hover { background: #235445; }
+.hz-inbox .ib-mail span[role=status] { color: var(--ink); font-size: 14px; }
+.hz-inbox .ib-compose, .hz-inbox .ib-history { margin-top: 14px; background: #edf2e9; padding: 14px; border-radius: 8px; }
+.hz-inbox .ib-history > div + div { margin-top: 10px; border-top: 1px solid #cad8ca; }
+.hz-inbox .hz-detail dd { min-width: 0; user-select: text; -webkit-user-select: text; }
+.hz-inbox .hz-note details label { margin-top: 12px; }
+@media (max-width: 440px) {
+  .hz-inbox .ib-mail .hz-actions a { width: 100%; }
+  .hz-inbox .hz-detail dl div { grid-template-columns: 4.3em minmax(0,1fr); }
+}
 @media (min-width: 761px) {
   .hz-inbox .ib-row {
     padding: 19px 24px;

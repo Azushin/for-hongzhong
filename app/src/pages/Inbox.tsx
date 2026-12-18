@@ -1,19 +1,27 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronDown, Inbox as Tray, Leaf, LockKeyhole, LogOut, RefreshCw, Search, Send } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Copy, Inbox as Tray, Leaf, LockKeyhole, LogOut, Mail, RefreshCw, Search, Send } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import './orders.css'
 import './inbox.css'
 
 const statuses = { new: '待回复', processing: '处理中', answered: '已回复', closed: '已办结' }
 const topics = { product: '商品咨询', business: '企业采购', support: '订单与售后', general: '其他咨询' }
+const notifications = {
+  off: '未开启公司收件提醒，请定期查看后台。',
+  pending: '尚未确认公司收件提醒，请核对公司邮箱。',
+  failed: '未能确认公司收件提醒，留言已保存。请从这里回复顾客。',
+  accepted: '邮件服务已受理公司收件提醒。也可以在公司邮箱找到这封通知，直接点回复。',
+}
 type Status = keyof typeof statuses
 type Inquiry = {
   id: string, type: keyof typeof topics, name: string, message: string,
   email?: string, company?: string, quantity?: string, delivery?: string, order?: string,
   status: Status, reply: string, version: number, createdAt: string, updatedAt: string
+  notification: keyof typeof notifications, emailRepliedAt:string | null, emailLog:{ at:string, note:string }[]
 }
 type Page = { mode: 'live' | 'demo', items: Inquiry[], hasMore: boolean }
 type Change = Pick<Inquiry, 'id' | 'version' | 'status' | 'reply'>
+  | { id: string, version: number, note: string }
 const time = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
 })
@@ -27,7 +35,7 @@ const errors: Record<number, string> = {
   503: '站内咨询尚未启用或暂时无法连接，请核对后台配置。',
 }
 
-async function request(token: string, signal: AbortSignal, action: 'list' | 'update', body: object) {
+async function request(token: string, signal: AbortSignal, action: 'list' | 'update' | 'record-email', body: object) {
   if (!window.isSecureContext) throw new Error('请使用 HTTPS 或本机演练地址打开。')
   const res = await fetch('/api/contact?action=' + action, {
     method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
@@ -38,6 +46,63 @@ async function request(token: string, signal: AbortSignal, action: 'list' | 'upd
   return res.json()
 }
 
+function EmailReply({ item, demo, save }: { item: Inquiry, demo:boolean, save:(change: Change) => void }) {
+  const [preview, setPreview] = useState(false)
+  const [copy, setCopy] = useState('')
+  const [note, setNote] = useState('')
+  const email = item.email ?? ''
+  if (!email) return <p className="hz-warning">这条历史留言未留邮箱，请使用站内回复。</p>
+  const subject = '【鴻衷株式会社】お問い合わせへの回答（受付番号 ' + item.id + '）'
+  // 只将收件人和固定格式的主题交给本机邮件应用，不在链接中拼接顾客原文或内部备注。
+  const mailto = 'mailto:' + encodeURIComponent(email).replace('%40','@') + '?subject=' + encodeURIComponent(subject)
+  async function copyAddress() {
+    try {
+      await navigator.clipboard.writeText(email)
+      setCopy('已复制顾客邮箱。')
+    } catch { setCopy('无法自动复制，请长按顾客邮箱地址复制。') }
+  }
+  function record() {
+    const warning = demo ? '演练只模拟登记，不会实际发信。' : '请先在公司邮箱的「已发送」中核对收件人和内容。本操作仅登记，不会代发邮件。'
+    if (window.confirm(warning + '\n' + item.id + ' · ' + email + '\n确认登记' + (item.emailLog.length ? '另一封' : '') + '邮件回复？')) {
+      save({ id:item.id, version:item.version, note:note.trim() })
+    }
+  }
+  const closed = item.status === 'closed'
+  return <div className="hz-note ib-mail">
+    <h3><Mail size={18}/>邮件回复</h3>
+    {!closed && <>
+      <p>{demo ? '演练只显示写信预览，不会打开邮箱或发信。'
+        : '请在邮件应用中选择公司账号发送。若打不开，请复制顾客邮箱到公司 Gmail 写信。'}</p>
+      <div className="hz-actions">
+        {demo ? <button className="hz-primary" onClick={() => setPreview(!preview)} aria-expanded={preview}>
+          <Mail size={16}/>{preview ? '收起预览' : '预览邮件回复'}</button>
+        : <a className="hz-primary" href={mailto} rel="noreferrer"><Mail size={16}/>用邮箱回复</a>}
+        <button onClick={copyAddress}><Copy size={16}/>复制顾客邮箱</button>
+      </div>
+      {copy && <span role="status">{copy}</span>}
+      {(!demo || preview) && <dl className="ib-compose">
+        <div><dt>收件人</dt><dd dir="ltr">{email}</dd></div>
+        <div><dt>主题</dt><dd>{subject}</dd></div>
+      </dl>}
+    </>}
+    {item.emailLog.length > 0 && <div className="ib-history">
+      <h3>{demo ? '模拟登记记录' : '邮件回复记录'} · 仅公司可见</h3>
+      {item.emailLog.map((entry, i) => <div key={i}>
+        <p>第 {i + 1} 封 · {time.format(new Date(entry.at))} 登记（日本时间）</p>
+        {entry.note && <div className="ib-text">{entry.note}</div>}
+      </div>)}
+    </div>}
+    {!closed && <details>
+      <summary>{demo ? '模拟登记已回复' : '发信后登记回复'}{item.emailLog.length ? '（追加）' : ''}</summary>
+      <label htmlFor="ib-note">内部备注（选填）</label>
+      <p id="ib-private">可摘录回复要点。顾客查询时可见处理状态，看不到备注和邮件正文。请勿记录敏感资料。</p>
+      <textarea id="ib-note" rows={3} value={note} onChange={e => setNote(e.target.value)}
+        maxLength={1200} aria-describedby="ib-private" autoComplete="off"/>
+      <button onClick={record}><Check size={17}/>{demo ? '确认模拟登记' : '已核对发送记录，登记回复'}</button>
+    </details>}
+  </div>
+}
+
 function Mailbox({ page, save, more }: { page: Page, save: (change: Change) => void, more: () => void }) {
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const [search, setSearch] = useState('')
@@ -46,7 +111,7 @@ function Mailbox({ page, save, more }: { page: Page, save: (change: Change) => v
   const active = useRef<HTMLButtonElement>(null)
   const query = search.trim().toLowerCase()
   const found = page.items.filter(item => [item.id, topics[item.type], item.name, item.company, item.email,
-    item.order, item.message, item.reply].some(value => value?.toLowerCase().includes(query)))
+    item.order, item.message, item.reply, ...item.emailLog.map(entry => entry.note)].some(value => value?.toLowerCase().includes(query)))
   const visible = filter === 'all' ? found : found.filter(item => item.status === filter)
   useEffect(() => {
     const button = active.current
@@ -57,7 +122,7 @@ function Mailbox({ page, save, more }: { page: Page, save: (change: Change) => v
   function change(item: Inquiry, status: Status, reply = item.reply) {
     const action = status === 'answered'
       ? (item.reply ? '新内容会覆盖原回复。' : '') + '持查询码的人都能看到这条回复。请确认不含敏感信息。'
-      : status === 'closed' ? '办结后将不能继续编辑。' + (item.reply ? '已发布的回复仍可查询。' : '该留言尚无站内回复。')
+      : status === 'closed' ? '办结后将不能继续编辑。' + (item.reply || item.emailRepliedAt ? '已登记的记录会保留。' : '尚未登记邮件回复或发布站内回复。')
         : '顾客可以查询处理状态。'
     if (!window.confirm('留言 ' + item.id + ' · ' + item.name + '\n' + action + '\n确认' +
       (status === 'answered' ? '发布站内回复' : '标记为“' + statuses[status] + '”') + '？')) return
@@ -90,21 +155,24 @@ function Mailbox({ page, save, more }: { page: Page, save: (change: Change) => v
             <span className="ib-tag" data-status={item.status}>{statuses[item.status]}</span>
             <time>{time.format(new Date(item.createdAt))}</time>
             <span className="ib-name">{item.company || item.name}</span>
-            <span className="ib-preview">{item.message}</span>
+            <span className="ib-preview">{item.emailRepliedAt && '已登记邮件 · '}{item.message}</span>
             <ChevronDown size={18} aria-hidden="true" />
           </button>
           {open && <div className="hz-detail">
             <div className="hz-cols">
               <div><h3>联系资料</h3><dl>{details.map(([label, value]) =>
                 value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>
-              <div><h3>顾客留言</h3><p className="ib-text">{item.message}</p></div>
+              <div><h3>顾客留言</h3><p className="ib-text">{item.message}</p>
+                <p className="hz-muted">更新于 {time.format(new Date(item.updatedAt))}（日本时间）</p></div>
             </div>
-            <div className="hz-note">
-              <h3>{item.reply ? '已发布的站内回复' : '暂无站内回复'}</h3>
+            {page.mode === 'live' && <p className={item.notification === 'failed' ? 'hz-warning' : 'hz-muted'}>
+              {notifications[item.notification]}</p>}
+            <EmailReply key={item.id + '-' + item.emailLog.length} item={item} demo={page.mode === 'demo'} save={save}/>
+            {(item.reply || item.status !== 'closed') && <div className="hz-note">
+              <details open={!item.email}>
+              <summary>{item.reply ? '查看已发布的站内回复' : '备用站内回复（持查询码者可见）'}</summary>
               {item.reply && <div className="ib-text ib-sent">{item.reply}</div>}
-              <p>最近更新 {time.format(new Date(item.updatedAt))}（日本时间）</p>
-            </div>
-            {item.status !== 'closed' && <div className="hz-note">
+              {item.status !== 'closed' && <>
               <label htmlFor="ib-answer">{item.reply ? '替换原回复' : '撰写站内回复'}</label>
               <p id="ib-warning">持查询码的人都能查看。请勿填写地址、支付信息等敏感资料。发布后不会发邮件。{item.reply && '新内容会覆盖原回复。'}</p>
               <textarea id="ib-answer" rows={5} maxLength={1200} aria-describedby="ib-warning" autoComplete="off"
@@ -113,9 +181,13 @@ function Mailbox({ page, save, more }: { page: Page, save: (change: Change) => v
               <div className="hz-actions">
                 <button className="hz-primary" disabled={!draft.trim() || draft.trim() === item.reply}
                   onClick={() => change(item, 'answered', draft.trim())}><Send size={16}/>{item.reply ? '更新站内回复' : '发布站内回复'}</button>
-                {item.status === 'new' && <button onClick={() => change(item, 'processing')}>标记为处理中</button>}
-                <button disabled={!!draft.trim() && draft.trim() !== item.reply} onClick={() => change(item, 'closed')}>办结</button>
               </div>
+              </>}
+              </details>
+            </div>}
+            {item.status !== 'closed' && <div className="hz-actions">
+              {item.status === 'new' && <button onClick={() => change(item, 'processing')}>标记为处理中</button>}
+              <button disabled={!!draft.trim() && draft.trim() !== item.reply} onClick={() => change(item, 'closed')}>办结</button>
             </div>}
           </div>}
         </section>
@@ -186,7 +258,7 @@ export default function Inbox() {
     let saved = false
     try {
       if (change) {
-        const result = await request(token.current, task.signal, 'update', change)
+        const result = await request(token.current, task.signal, 'note' in change ? 'record-email' : 'update', change)
         if (result?.ok !== true) throw new Error()
         saved = true
       }
@@ -200,6 +272,9 @@ export default function Inbox() {
         if (!['demo','live'].includes(result?.mode) || !Array.isArray(result.items) ||
             typeof result.hasMore !== 'boolean' || (result.hasMore && !result.items.length) ||
             result.items.some(item => !item?.id || typeof item.reply !== 'string' || !Number.isInteger(item.version) ||
+              !Array.isArray(item.emailLog) || item.emailLog.some(entry =>
+                typeof entry?.note !== 'string' || !Number.isFinite(Date.parse(entry.at))) ||
+              !Object.prototype.hasOwnProperty.call(notifications, item.notification) ||
               !Object.prototype.hasOwnProperty.call(statuses, item.status) ||
               !Object.prototype.hasOwnProperty.call(topics, item.type) ||
               !Number.isFinite(Date.parse(item.createdAt)) || !Number.isFinite(Date.parse(item.updatedAt)))) throw 503
@@ -210,7 +285,9 @@ export default function Inbox() {
       if (pending.current !== task) return
       setPage({ ...result, items: Array.from(rows.values()) })
       setUpdated(time.format(new Date()))
-      if (change) setNotice(change.id + (change.status === 'answered' ? ' 的站内回复已发布。' : ' 已标记为“' + statuses[change.status] + '”。'))
+      if (change) setNotice(change.id + ('note' in change
+        ? (result.mode === 'demo' ? ' 已模拟登记，未发送邮件。' : ' 的邮件回复已登记。')
+        : change.status === 'answered' ? ' 的站内回复已发布。' : ' 已标记为“' + statuses[change.status] + '”。'))
     } catch (err) {
       if (pending.current !== task) return
       const reason = (typeof err === 'number' && errors[err]) ||

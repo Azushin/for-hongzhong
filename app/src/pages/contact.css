@@ -26,7 +26,7 @@
   scroll-margin-top: 16px;
   scroll-margin-bottom: 28px;
 }
-.hz-contact :is(input, textarea, button, a):focus-visible,
+.hz-contact :is(input, textarea, button, a, summary):focus-visible,
 .hz-contact .hc-topics label:has(input:focus-visible) {
   outline: 2px solid #965c23;
   outline-offset: 3px;
@@ -93,6 +93,7 @@
   text-decoration-color: #82978d;
 }
 .hz-contact .hc-channels .hc-number { font-size: 20px; letter-spacing: .04em; }
+.hz-contact .hc-channels .hc-lookup { gap: 6px; font-size: 14px; }
 .hz-contact .hc-channels address { margin-top: 9px; font-style: normal; }
 .hz-contact .hc-channels p { font-size: 13px; margin-top: 8px; color: var(--hc-grey); }
 .hz-contact .hc-form {
@@ -272,6 +273,16 @@
 .hz-contact .hc-ticket { margin: 20px 0; padding: clamp(16px, 3vw, 32px); background: #ebefe8; border-radius: 4px; }
 .hz-contact .hc-ticket h2 { display: flex; align-items: center; gap: 10px; font: 500 23px/1.4 var(--hc-serif); }
 .hz-contact .hc-ticket p { margin: 12px 0; }
+.hz-contact .hc-backup { margin: 18px 0 8px; border-block: 1px solid var(--hc-rule); }
+.hz-contact .hc-backup summary {
+  min-height: 44px;
+  padding: 12px 0;
+  color: var(--hc-green);
+  font-size: 14px;
+  font-weight: 500;
+}
+.hz-contact .hc-backup .hc-hint { margin-top: 0; }
+.hz-contact .hc-backup[open] { padding-bottom: 10px; }
 .hz-contact .hc-ticket .hc-code { font: 16px/1.55 monospace; word-break: break-all; resize: none; }
 .hz-contact .hc-ticket .hc-reply { border-top: 1px solid var(--hc-rule); padding: 18px 0 0; white-space: pre-wrap; font-size: 16px; }
 @media (hover: hover) {
