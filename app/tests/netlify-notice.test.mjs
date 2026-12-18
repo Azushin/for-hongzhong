@@ -143,3 +143,11 @@ test('拒绝顾客伪造表单目标、受理编号或跨站请求，不通知�
   assert.deepEqual(await list(), [])
   assert.equal(calls.length, 0)
 })
+
+test('通知模板保留表单名及允许的字段，不重复保存咨询正文', () => {
+  const html = readFileSync(new URL('../public/__forms.html', import.meta.url), 'utf8')
+  assert.match(html, /<form name="kochu-inquiry"[^>]*data-netlify="true"[^>]*netlify-honeypot="trap"/)
+  assert.deepEqual([...html.matchAll(/<input[^>]* name="([^"]+)"/g)].map(m => m[1]).sort(), ['email','form-name','receipt','trap'])
+  assert.match(html, /name="form-name" value="kochu-inquiry"/)
+  assert.match(html, /name="email" type="email"/)
+})
