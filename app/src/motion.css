@@ -1,0 +1,117 @@
+/* 保留原版茶烟和卷动视差。所有装饰层都让触控事件穿透。 */
+.hero { overflow: hidden; background: #231c11; }
+.hero .hero-picture, .tea-film, .scroll-cue, .hero::before { pointer-events: none; }
+.tea-film {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center;
+  z-index: -2; opacity: 0; filter: saturate(.8); transition: opacity .65s;
+}
+.hero .hero-picture, .tea-film { transform: translate3d(0,var(--drift,0px),0); }
+.tea-film.visible { opacity: 1; }
+.hero-copy { transform: translate3d(0,calc(var(--drift,0px) * .25),0); }
+.hero-copy h1, .hero-copy .eyebrow, .scroll-cue { opacity: var(--shade,1); }
+.film-toggle {
+  position: absolute; z-index: 2; right: max(6%,calc((100% - 1200px)/2)); top: 24px;
+  height: 46px; width: 46px; display: grid; place-items: center;
+  border-radius: 50%; background: #15191150; border: 1px solid #fff9;
+}
+.film-toggle:focus-visible, .hero button:focus-visible { outline-color: white; }
+.scroll-cue { position: absolute; bottom: 38px; left: 50%; width: 1px; height: 42px; background: #e5c582; }
+.scroll-cue::after { content: ''; position: absolute; bottom: 0; left: -2px; width: 5px; height: 5px; border-radius: 50%; background: inherit; }
+.editorial .story-photo { order: -1; }
+.ethos { background: #122d27; color: #faf8eb; text-align: center; padding-block: clamp(80px,10vw,160px); }
+.ethos svg { margin: 28px auto; color: #d7b871; }
+.ethos-label { display: block; font: 12px/1.5 Georgia,serif; letter-spacing: .28em; color: #e2c98f; }
+.site .ethos h2 { font-size: clamp(29px,3.4vw,52px); letter-spacing: .07em; line-height: 1.8; }
+.ethos h2 span { display: inline-block; }
+.ethos h2>span+span::before { content: '·'; color: #d7b871; padding: 0 .28em; }
+:lang(en) .ethos h2>span+span::before { padding: 0 .45em; }
+.ethos p { color:#e0e6de; max-width: 48em; margin: 24px auto 0; font: 16px/2 var(--serif); letter-spacing: .06em; text-wrap: balance; }
+.home-collection { padding-block: clamp(60px,8vw,124px); }
+.selection-title h2 { margin: 14px 0; }
+.selection-title p { font-size: 14px; color: #455850; }
+.home-tiles { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(16px,2vw,30px); margin-top: 36px; }
+.home-tiles img { aspect-ratio: 1; object-fit: cover; width: 100%; border-radius: 2px; }
+.home-tiles a>span { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font: 19px/1.6 var(--serif); }
+.home-tiles svg { flex: none; }
+.home-closing { background: linear-gradient(#11241ecc,#10241fd9),url('/contact-bg.jpg') center 58% / cover; color: #fffdf2; }
+.closing-inner { padding-block: clamp(70px,8vw,135px); text-align: center; }
+.closing-leaf { display: flex; justify-content: center; color: #e4ca8d; }
+.closing-inner h2 { margin: 18px 0 34px; }
+.closing-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 40px; margin-top: 26px; }
+.closing-links a { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; min-height: 46px; }
+.closing-links svg { color: #e4ca8d; }
+
+/* 内容默认可见。仅在进入视口时短暂应用起始帧，滚动结束后释放变换层。 */
+@keyframes fromBelow {
+  from { opacity: 0; transform: translate3d(0,36px,0); }
+  to { opacity: 1; transform: translate3d(0,0,0); }
+}
+@keyframes photoSlide { from { opacity: 0; transform: translate3d(-58px,0,0); } }
+@keyframes tileIn { from { opacity: 0; transform: translateY(24px) scale(.92); } }
+@keyframes traceWave { from {stroke-dashoffset: 1;} to {stroke-dashoffset: 0;} }
+@keyframes letterIn { from {opacity: 0; transform: translateY(.6em);} }
+@keyframes floatingLeaf { 50% { transform: translateY(-8px) rotate(-6deg); } }
+@keyframes cue { 0%,100% { transform: scaleY(.65); } 50% { transform: scaleY(1); } }
+@keyframes pictureIn { from { opacity: .48; } }
+@keyframes inkIn { from { opacity: .32; } }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-picture { animation: pictureIn .6s ease-out; }
+  .scroll-cue { animation: cue 2s ease-in-out infinite; transform-origin: top; }
+  .hero-copy > *, .hero-rail, .arriving:not(.ethos) {
+    animation: fromBelow .8s cubic-bezier(.18,.72,.16,1) var(--wait,0s) backwards;
+  }
+  .hero-copy .eyebrow { --wait: .06s; }
+  .hero-copy h1 { --wait: .2s; }
+  .hero-copy .btn { --wait: .42s; }
+  .hero-rail { --wait: .54s; }
+  .story-photo.arriving, .featured>img.arriving { animation-name: photoSlide; animation-duration: .96s; }
+  :is(.story,.intro,.closing-inner,.foot-main)>.arriving:nth-child(2), .green-section h2.arriving { --wait: .14s; }
+  :is(.story,.intro,.closing-inner,.foot-main)>.arriving:nth-child(3) { --wait: .26s; }
+  :is(.story,.closing-inner)>.arriving:nth-child(4) { --wait: .36s; }
+  .ethos.arriving .ethos-label { animation: fromBelow .76s ease-out backwards; }
+  .ethos.arriving path { stroke-dasharray: 1; animation: traceWave 1.5s ease-out backwards; }
+  .ethos.arriving h2>span>span { animation: letterIn .55s ease-out calc(.14s + var(--step) * .04s) backwards; }
+  .ethos.arriving p { animation: fromBelow .8s ease-out .53s backwards; }
+  .paths a.arriving, .home-tiles a.arriving, .catalog a.arriving { animation-name: tileIn; }
+  /* 小型点击区域保持在原位，避免快速滑动后手指落在相邻选项。 */
+  .service-list details.arriving, .story a.arriving, .feature-line.arriving,
+  .closing-inner a.arriving, .closing-links.arriving, .foot-main>.arriving,
+  .fineprint.arriving, .hero-rail, .hero-copy .btn { animation-name: inkIn; }
+  .service-list details.arriving summary svg { animation: letterIn .48s ease-out var(--wait,0s) backwards; }
+  :is(.paths,.catalog) a.arriving:nth-child(3n+2), .service-list details.arriving:nth-child(3n+2) { --wait: .13s; }
+  :is(.paths,.catalog) a.arriving:nth-child(3n+3), .service-list details.arriving:nth-child(3n+3) { --wait: .26s; }
+  .home-tiles a.arriving:nth-child(2) { --wait: .1s; }
+  .home-tiles a.arriving:nth-child(3) { --wait: .2s; }
+  .home-tiles a.arriving:nth-child(4) { --wait: .3s; }
+  .closing-leaf.arriving svg { animation: floatingLeaf 4s ease-in-out infinite; }
+  .arriving:focus-within, .hero-copy a:focus, .hero-rail:focus-within { animation: none; }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  :is(.home-tiles,.paths,.catalog) a img, .textlink svg, .closing-links a { transition: transform .42s ease; }
+  :is(.home-tiles,.paths,.catalog) a:hover img { transform: scale(1.03); }
+  .textlink:hover svg { transform: translateX(5px); }
+  .closing-links a:hover { transform: translateY(-3px); }
+}
+@media (max-width:900px) {
+  .scroll-cue { display: none; }
+  .film-toggle { top: 10px; height: 44px; width: 44px; }
+  .ethos h2>span { font-size: clamp(19px,4.25vw,30px); }
+}
+@media (max-width:760px) {
+  .hero .hero-picture,.tea-film { transform: translate3d(0,calc(var(--drift,0px) * .6),0); }
+  .home-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 28px 16px; }
+  .home-tiles a>span { font-size: 16px; }
+  .home-tiles img { aspect-ratio: 1.05; }
+  .ethos p { font-size: 14px; max-width: 28em; }
+  :lang(en) .ethos h2 { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :lang(en) .ethos h2>span+span::before { content:none; }
+  .closing-links { flex-direction: column; }
+  .closing-links a { font-size: 14px; gap: 8px; }
+  .paths a.arriving, .catalog a.arriving { --wait: 0s !important; }
+  .home-tiles a.arriving:nth-child(3) { --wait: 0s; }
+  .home-tiles a.arriving:nth-child(4) { --wait: .1s; }
+  .story-photo.arriving { animation-name: tileIn; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .tea-film, .film-toggle, .scroll-cue { display:none; }
+}

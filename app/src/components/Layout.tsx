@@ -5,6 +5,7 @@ import Footer from './Footer'
 import { tr, useT } from '../hooks/useT'
 
 import { navItems } from './nav'
+import { usePageReveals } from '../hooks/usePageReveals'
 
 export function Intro({tag,title,desc}:{tag:string,title:string,desc?:string}){
   return <header className="intro wrap"><span className="eyebrow">{tag}</span><h1>{title}</h1>{desc && <p>{desc}</p>}</header>
@@ -14,10 +15,15 @@ export default function Layout() {
   const {pathname, search, state} = useLocation()
   const t = useT()
   const body = useRef<HTMLElement>(null)
+  usePageReveals(body, pathname, search)
   useLayoutEffect(() => {
     if (pathname === '/contact' && state?.contactFilter) return
+    if (pathname === '/products' && state?.productFilter) return
     window.scrollTo(0, 0)
     body.current?.focus({preventScroll:true})
+    if (pathname === '/products' && new URLSearchParams(search).has('category')) {
+      body.current?.querySelector('.collection')?.scrollIntoView({block:'start'})
+    }
   }, [pathname, search, state])
   useEffect(() => {
     const label = navItems.find(([url])=>url===pathname)?.[1] ?? ({

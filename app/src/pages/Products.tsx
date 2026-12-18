@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight,ArrowUpRight } from 'lucide-react'
 import { Intro } from '../components/Layout'
 import { products } from '../catalog'
@@ -13,7 +12,9 @@ const categories = {
   general:tr('その他','其他','Other')
 }
 export default function Products(){
-  const [filter,setFilter]=useState('all')
+  const [params,setParams]=useSearchParams()
+  const requested=params.get('category')
+  const filter=requested && Object.prototype.hasOwnProperty.call(categories,requested) ? requested : 'all'
   const t=useT()
   return <>
     <Intro tag="COLLECTION" title={t(tr('商品紹介','产品目录','Products'))}/>
@@ -27,7 +28,7 @@ export default function Products(){
       <section className="collection">
         <h2>{t(tr('お取り扱いのご相談','其他产品咨询','Product inquiries'))}</h2>
         <p>{t(tr('以下は企画・取り扱い例です。画像はイメージです。お取り扱いの可否は個別にご確認ください。','以下为企划与选品示例，图片仅供参考。是否可供货请另行咨询。','These are illustrative examples only. Please ask about availability.'))}</p>
-        <div className="filters">{Object.entries(categories).map(([key,value])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)}>{t(value)}</button>)}</div>
+        <div className="filters">{Object.entries(categories).map(([key,value])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setParams(key==='all'?{}:{category:key},{replace:true,state:{productFilter:true}})}>{t(value)}</button>)}</div>
         <div className="catalog">{products.map(({image,name,category},i)=>filter==='all'||category===filter?
           <Link key={name.ja} to={'/contact?type=product&item='+(i+1)}>
             <img loading="lazy" src={image} alt=""/>
