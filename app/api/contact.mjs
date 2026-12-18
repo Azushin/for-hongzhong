@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer'
 import { z } from 'zod'
-import { createContactHandler, mailbox } from '../server/contact.mjs'
+import { createContactHandler, gmailAccount, mailbox } from '../server/contact.mjs'
 import { createInbox } from '../server/inquiries.mjs'
 import { productionDB } from '../server/shop-db.mjs'
 
@@ -19,7 +19,7 @@ function sender(env) {
   }
   const pass = env.CONTACT_GMAIL_APP_PASSWORD?.replace(/\s/g, '')
   if (!/^[A-Za-z0-9]{16}$/.test(pass ?? '')) return null
-  return { host: 'smtp.gmail.com', port: 465, user: mailbox, pass, from: mailbox }
+  return { host: 'smtp.gmail.com', port: 465, user: gmailAccount, pass, from: gmailAccount }
 }
 
 function mailDelivery(env, createTransport) {

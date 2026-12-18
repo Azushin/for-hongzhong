@@ -1,3 +1,4 @@
+import { mailbox } from '../../public-contact.json'
 import { Link } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
 import { Brand } from './Brand'
@@ -8,7 +9,7 @@ export default function Footer(){
   return <footer className="foot"><div className="wrap">
     <div className="foot-main">
       <div><Brand/><p>{t(tr('大阪市中央区北久宝寺町4丁目3-8-901','大阪市中央区北久宝寺町4丁目3-8-901','4-3-8-901 Kitakyuhojimachi, Chuo-ku, Osaka'))}</p>
-      <a href="mailto:hongzhonghealthcare@gmail.com">hongzhonghealthcare@gmail.com</a></div>
+      <a href={'mailto:' + mailbox}>{mailbox}</a></div>
       <nav>{navItems.map(([path,label])=><Link key={path} to={path}>{t(label)}</Link>)}
       <Link to="/shop">{t(tr('茶の贈りもの','茶礼商城','Tea shop'))}</Link>
       <Link to="/order">{t(tr('ご注文の確認','查询订单','Track order'))}</Link></nav>

@@ -1,3 +1,4 @@
+import { mailbox } from '../../public-contact.json'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { Intro } from '../components/Layout'
@@ -21,7 +22,7 @@ export default function About(){
         <dt>{t(tr('法人番号','法人编号','Company number'))}</dt><dd>9120001268483</dd>
         <dt>{t(tr('本店所在地','注册地址','Registered office'))}</dt><dd>大阪府大阪市中央区北久宝寺町4丁目3-8 本町アーバンライフ901号室<br/>{t(tr('ご訪問の際は事前にご連絡ください。','到访前请先预约。','Please make an appointment before visiting.'))}</dd>
         <dt>{t(tr('電話','电话','Phone'))}</dt><dd><a href="tel:+819036598041">090-3659-8041</a></dd>
-        <dt>{t(tr('お問い合わせ','邮箱','Email'))}</dt><dd><a href="mailto:hongzhonghealthcare@gmail.com">hongzhonghealthcare@gmail.com</a></dd>
+        <dt>{t(tr('お問い合わせ','邮箱','Email'))}</dt><dd><a href={'mailto:' + mailbox}>{mailbox}</a></dd>
       </dl>
     </section></>
 }

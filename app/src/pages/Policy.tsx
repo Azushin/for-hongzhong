@@ -1,3 +1,4 @@
+import { mailbox } from '../../public-contact.json'
 import { Link, useLocation } from 'react-router-dom'
 import { Intro } from '../components/Layout'
 import { useCatalog, yen, type Catalog } from '../hooks/useCatalog'
@@ -10,7 +11,7 @@ export function TermsTable({catalog}:{catalog:Catalog}){
     <dt>販売業者</dt><dd>鴻衷株式会社</dd>
     <dt>運営責任者</dt><dd>{terms.sellerContact}</dd>
     <dt>所在地</dt><dd>大阪府大阪市中央区北久宝寺町4丁目3-8 本町アーバンライフ901号室</dd>
-    <dt>お問い合わせ</dt><dd>090-3659-8041<br/>hongzhonghealthcare@gmail.com</dd>
+    <dt>お問い合わせ</dt><dd>090-3659-8041<br/>{mailbox}</dd>
     <dt>販売価格（税込）</dt><dd>昔帰 プーアル生茶 1箱（6 g × 5袋） {yen(price)}</dd>
     <dt>送料・その他の費用</dt><dd>日本国内一律、1注文につき {yen(shipping)}。その他の手数料なし。</dd>
     <dt>お支払い</dt><dd>クレジットカードによる一括払い。Stripe 決済画面での注文確定時に決済されます。</dd>
@@ -46,7 +47,7 @@ export default function Policy(){
         <p>{t(tr('掲載内容は日々の暮らしについての一般的な情報です。診断・治療を行うものではありません。健康に関する個別の判断は医療機関にご相談ください。','网站提供一般生活信息，不提供诊断或治疗。有具体健康问题请咨询医疗机构。','Our information is general and does not provide a diagnosis or treatment. Contact a healthcare provider about individual health concerns.'))}</p>
         <p>{t(tr('写真にはイメージを含みます。企画段階の商品についてはお取り扱いをお約束するものではありません。ご注文前に販売条件をご確認ください。','部分图片为示意。企划中的产品不保证供货，下单前请查看交易条款。','Some images are illustrative. Products in development may not be available. Review the terms before you order.'))}</p>
       </>}
-      {(privacy||notice||trade)&&<><p>鴻衷株式会社<br/><a href="mailto:hongzhonghealthcare@gmail.com">hongzhonghealthcare@gmail.com</a></p>
+      {(privacy||notice||trade)&&<><p>鴻衷株式会社<br/><a href={'mailto:' + mailbox}>{mailbox}</a></p>
         <Link className="textlink" to="/contact">{t(tr('お問い合わせ','联系我们','Contact'))}</Link></>}
       <Link className="textlink" to="/">{t(tr('ホームへ','返回首页','Back home'))}</Link>
     </div></>

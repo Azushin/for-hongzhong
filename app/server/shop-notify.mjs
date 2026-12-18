@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer'
 import { z } from 'zod'
-import { mailbox } from './contact.mjs'
+import { gmailAccount, mailbox } from './contact.mjs'
 import { title } from './shop-stripe.mjs'
 
 const companies = {yamato:'ヤマト運輸', sagawa:'佐川急便', japanpost:'日本郵便', other:'その他'}
@@ -10,7 +10,7 @@ export function gmailNotifications(settings, appPassword) {
   if (settings.mode !== 'live' || settings.origin !== 'https://kochuhealthcare.com' ||
       !/^[A-Za-z0-9]{16}$/.test(password ?? '')) return null
   const smtp = nodemailer.createTransport({
-    host:'smtp.gmail.com', port:465, secure:true, auth:{ user:mailbox, pass:password },
+    host:'smtp.gmail.com', port:465, secure:true, auth:{ user:gmailAccount, pass:password },
     connectionTimeout:5000, greetingTimeout:4000, socketTimeout:8000,
     disableFileAccess:true, disableUrlAccess:true, logger:false, debug:false,
   })
@@ -42,7 +42,7 @@ export function customerMessage(order, kind) {
     'お客様専用のリンクです。第三者への共有はお控えください。',
     '', 'ご不明な点はこのメールにご返信ください。', '鴻衷株式会社')
   return {
-    from:{ name:'鴻衷株式会社', address:mailbox }, to:{address:order.email}, replyTo:mailbox,
+    from:{ name:'鴻衷株式会社', address:gmailAccount }, to:{address:order.email}, replyTo:mailbox,
     subject:'【鴻衷】' + subject + ' / ' + order.orderId,
     text:lines.join('\n'),
   }

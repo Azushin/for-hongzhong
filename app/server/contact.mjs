@@ -2,7 +2,10 @@ import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { ticketCode } from './inquiries.mjs'
 
-export const mailbox = 'hongzhonghealthcare@gmail.com'
+import company from '../public-contact.json' with { type: 'json' }
+export const mailbox = z.email().parse(company.mailbox)
+// 发信账号与对外联系邮箱分开，切换公司域名邮箱时保留原有 Gmail 授权。
+export const gmailAccount = 'hongzhonghealthcare@gmail.com'
 const maxBytes = 16 * 1024
 const topics = { product: '商品について', business: '法人のお見積もり', support: 'ご注文・返品', general: 'その他' }
 const oneLine = (max) => z.string().max(max).regex(/^[^\p{Cc}\u2028\u2029]*$/u).trim()

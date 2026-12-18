@@ -1,3 +1,4 @@
+import { mailbox } from '../../public-contact.json'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -9,7 +10,6 @@ import { isWeChat, requestJSON } from '../lib/embedded'
 import { carryTicket } from '../lib/inquiry'
 import './contact.css'
 
-const mailbox = 'hongzhonghealthcare@gmail.com'
 const topics = [
   { type: 'product', Icon: Leaf, title: tr('商品について', '商品咨询', 'Products') },
   { type: 'business', Icon: Building2, title: tr('法人のお見積もり', '企业采购', 'Wholesale') },
@@ -105,9 +105,11 @@ function MailDraft({ draft }: { draft: Draft }) {
       ))}</p>
       <CopyText value={mailbox} label={t(tr('宛先をコピー', '复制收件地址', 'Copy address'))} />
       <CopyText value={draft.text} label={t(tr('本文をコピー', '复制正文', 'Copy message'))} />
-      {!wechat && long && <p>{t(tr('長い本文は、コピーしてメールに貼り付けてください。', '邮件较长，请先复制正文，再粘贴到邮件应用中。', 'For this longer message, copy the text and paste it into your email app.'))}</p>}
+      {!wechat && <p>{t(long ? tr('本文をコピーして、Gmail またはメールアプリに貼り付けてください。', '请先复制正文，再粘贴到 Gmail 或邮件应用中。', 'Copy and paste your message into Gmail or your mail app.')
+        : tr('Gmail をお使いの場合は、本文をコピーして貼り付けてください。', '使用 Gmail 时，请先复制正文，再粘贴到写信窗口。', 'If you use Gmail, copy and paste the message into the compose window.'))}</p>}
       {!wechat && <div className="hc-actions">
-        <a className="hc-button" href={long ? gmail : gmail + '&body=' + encodeURIComponent(draft.text)} target="_blank" rel="noopener noreferrer">
+        {/* Gmail 的网页地址只带公司收件地址和固定主题，避免把个人资料写入浏览历史。 */}
+        <a className="hc-button" href={gmail} target="_blank" rel="noopener noreferrer">
           {t(tr('Gmail で作成', '用 Gmail 写信', 'Compose in Gmail'))}<ArrowUpRight size={17}/>
         </a>
         <a className="hc-button" href={long ? base : href}>
