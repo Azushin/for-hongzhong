@@ -19,7 +19,7 @@ const inquiry = z.object({
 }).strict().refine((v) => v.type !== 'business' || Boolean(v.company))
 
 // 用户输入不能指定发件人、收件人、附件或任意邮件头。
-function makeMessage(v, id) {
+function makeMessage(v, id, from, inbox) {
   const lines = [
     topics[v.type],
     '受付番号　' + id,
@@ -31,8 +31,8 @@ function makeMessage(v, id) {
     v.type === 'support' && v.order && 'ご注文番号　' + v.order,
   ]
   return {
-    from: { name: '鴻衷株式会社 WEB', address: mailbox },
-    to: mailbox,
+    from: { name: '鴻衷株式会社 WEB', address: from },
+    to: inbox,
     replyTo: { address: v.email },
     subject: '【鴻衷】' + topics[v.type] + ' / ' + id,
     text: lines.filter(Boolean).join('\n') + '\n\n' + v.message,
@@ -81,7 +81,7 @@ function createLimit(now) {
   return { perSource, perInbox }
 }
 
-export function createContactHandler({ sendMail, origin, now = Date.now }) {
+export function createContactHandler({ sendMail, origin, inbox = mailbox, from = mailbox, now = Date.now }) {
   const origins = new Set(['https://kochuhealthcare.com', 'https://www.kochuhealthcare.com', 'https://for-hongzhong.vercel.app'])
   if (origin && URL.canParse(origin) && new URL(origin).protocol === 'https:') {
     origins.add(new URL(origin).origin)
@@ -130,8 +130,8 @@ export function createContactHandler({ sendMail, origin, now = Date.now }) {
     }
     const id = randomBytes(6).toString('hex').toUpperCase()
     try {
-      const receipt = await sendMail(makeMessage(result.data, id))
-      if (receipt?.accepted?.includes(mailbox) && !receipt.rejected?.length) {
+      const receipt = await sendMail(makeMessage(result.data, id, from, inbox))
+      if (receipt?.accepted?.length === 1 && receipt.accepted[0] === inbox && !receipt.rejected?.length) {
         return reply(200, { ok: true, id })
       }
     } catch {
