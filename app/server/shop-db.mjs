@@ -1,9 +1,14 @@
 import postgres from 'postgres'
 
-export function productionDB(url) {
+export function productionDB(url, rootCertificate) {
+  // 专用根证书只对当前数据库连接生效；始终验证证书链和主机名。
+  const ca = rootCertificate?.trim().replace(/\\n/g, '\n')
+  if (ca && (!ca.startsWith('-----BEGIN CERTIFICATE-----') || !ca.endsWith('-----END CERTIFICATE-----'))) {
+    throw new Error('Invalid database certificate')
+  }
   // 禁用预编译语句，兼容 PgBouncer 的事务连接池。每个运行实例最多使用两条连接。
   const sql = postgres(url, {
-    ssl: 'verify-full', max: 2, prepare: false, idle_timeout: 15, connect_timeout: 6,
+    ssl: ca ? { ca, rejectUnauthorized: true } : 'verify-full', max: 2, prepare: false, idle_timeout: 15, connect_timeout: 6,
     onnotice() {},
   })
   const adapter = client => (query, ...values) => {
@@ -12,6 +17,7 @@ export function productionDB(url) {
   }
   return {
     query: adapter(sql),
+    close: () => sql.end({ timeout: 3 }),
     lock: fn => sql.begin(tx => fn(adapter(tx), ' FOR UPDATE')),
   }
 }

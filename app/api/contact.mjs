@@ -55,7 +55,7 @@ export function buildContactHandler(env, createTransport = nodemailer.createTran
     if (!/^postgres(?:ql)?:\/\//.test(url || '') ||
         (origin && !/^https:\/\/[a-z0-9.-]+$/.test(origin))) return manual()
     try {
-      board = createInbox({ db: connect(url), adminToken: env.CONTACT_ADMIN_TOKEN, mode: 'live' })
+      board = createInbox({ db: connect(url, env.CONTACT_DATABASE_CA), adminToken: env.CONTACT_ADMIN_TOKEN, mode: 'live' })
     } catch { return manual() }
     if (env.CONTACT_NOTIFY_EMAIL !== '1') return createContactHandler({ board, origin })
   } else if (env.CONTACT_CHANNEL && env.CONTACT_CHANNEL !== 'mail') return manual()

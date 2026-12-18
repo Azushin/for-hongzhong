@@ -122,7 +122,7 @@ test('无效字段和超限留言拒收，数据库故障不显示成功也不�
 
 test('预览环境、缺数据库、误用演练密钥时均不会启用正式留言',async()=>{
   const env={CONTACT_CHANNEL:'inbox',CONTACT_ADMIN_TOKEN:key,CONTACT_DATABASE_URL:'postgresql://db.invalid/test',CONTACT_GMAIL_APP_PASSWORD:'aaaa bbbb cccc dddd'}
-  for(const overrides of [{VERCEL_ENV:'preview'},{CONTACT_DATABASE_URL:''},{CONTACT_ADMIN_TOKEN:'kochu-local-practice-no-real-orders'}]){
+  for(const overrides of [{VERCEL_ENV:'preview'},{CONTACT_DATABASE_URL:''},{CONTACT_DATABASE_CA:'broken-ca'},{CONTACT_ADMIN_TOKEN:'kochu-local-practice-no-real-orders'}]){
     const api=client(buildContactHandler({...env,...overrides}))
     assert.deepEqual((await api('',null,{},'GET')).value,{enabled:false})
     assert.equal((await api('',input())).statusCode,503)
